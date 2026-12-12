@@ -1,0 +1,197 @@
+import 'server-only'
+import { supabase, supabaseConfigured } from '@/lib/supabase'
+import type { AppUser } from '@/lib/auth'
+
+// Team task tracker: who can see/edit whom, task stages, time-in-stage, overdue.
+// Used by the web app (Team pages) AND the Telegram bot, so the rules are identical.
+
+export type Team = { id: number; name: string; sort: number }
+export type TaskType = { key: string; label: string; kind: 'paper' | 'side'; default_days: number; sort: number }
+export type Member = Pick<AppUser, 'id' | 'name' | 'role' | 'status' | 'photo' | 'telegram_id'> & { team_id: number | null; is_lead: boolean }
+export type Task = {
+  id: number; assignee_id: number; type: string; client: string; notes: string | null
+  stage: string; stage_started_at: string; start_date: string; due_date: string
+  done_at: string | null; created_at: string
+}
+export type Me = AppUser & { team_id?: number | null; is_lead?: boolean }
+
+export const STAGES: Record<'paper' | 'side', { key: string; label: string }[]> = {
+  paper: [
+    { key: 'gathering', label: 'Info gathering' },
+    { key: 'drafting', label: 'Drafting' },
+    { key: 'lead_review', label: 'Team lead review' },
+    { key: 'submitted', label: 'Submitted to Credit' },
+    { key: 'queries', label: 'Credit queries' },
+    { key: 'done', label: 'Approved / Done' },
+  ],
+  side: [
+    { key: 'todo', label: 'To do' },
+    { key: 'in_progress', label: 'In progress' },
+    { key: 'done', label: 'Done' },
+  ],
+}
+
+// ---- dates (Malaysia time) ----------------------------------------------------
+export const todayMY = () => new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10)
+export const addDays = (iso: string, n: number) => {
+  const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10)
+}
+export const daysBetween = (fromIso: string, toIso: string) =>
+  Math.round((new Date(toIso.slice(0, 10) + 'T00:00:00Z').getTime() - new Date(fromIso.slice(0, 10) + 'T00:00:00Z').getTime()) / 864e5)
+const myDate = (ts: string) => new Date(new Date(ts).getTime() + 8 * 36e5).toISOString().slice(0, 10)
+
+export function taskTiming(t: Task) {
+  const today = todayMY()
+  const end = t.done_at ? myDate(t.done_at) : today
+  const daysOpen = Math.max(0, daysBetween(t.start_date, end))
+  const daysInStage = Math.max(0, daysBetween(myDate(t.stage_started_at), end))
+  const daysLeft = daysBetween(today, t.due_date)
+  const status: 'done' | 'overdue' | 'due_soon' | 'on_track' =
+    t.done_at ? 'done' : daysLeft < 0 ? 'overdue' : daysLeft <= 2 ? 'due_soon' : 'on_track'
+  return { daysOpen, daysInStage, daysLeft, status }
+}
+
+export function stageLabel(types: TaskType[], t: Pick<Task, 'type' | 'stage'>) {
+  const kind = types.find(x => x.key === t.type)?.kind ?? 'side'
+  return STAGES[kind].find(s => s.key === t.stage)?.label ?? t.stage
+}
+
+// ---- access rules -------------------------------------------------------------
+// Admin: everyone. Team lead: their own team. Officer: only themselves. Viewer: see own, edit nothing.
+export function canSee(me: Me, m: Member) {
+  if (me.role === 'admin' || me.id === m.id) return true
+  return !!me.is_lead && me.team_id != null && me.team_id === m.team_id
+}
+export function canEdit(me: Me, m: Member) {
+  if (me.role === 'viewer') return false
+  return canSee(me, m)
+}
+
+// Client must be a code/nickname: refuse anything that looks like an account/IC number.
+export function clientProblem(client: string): string | null {
+  const c = client.trim()
+  if (!c) return 'Enter a client code or nickname.'
+  if (c.length > 40) return 'Keep the client code short (40 characters max).'
+  if (/\d{7,}/.test(c.replace(/[\s-]/g, ''))) return 'That looks like an account or IC number. Use a client code instead.'
+  return null
+}
+
+// ---- reads ----------------------------------------------------------------------
+const MEMBER_COLS = 'id,name,role,status,photo,telegram_id,team_id,is_lead'
+
+export async function getTeams(): Promise<Team[]> {
+  if (!supabaseConfigured) return []
+  const { data } = await supabase.from('teams').select('id,name,sort').order('sort').order('name')
+  return (data ?? []) as Team[]
+}
+
+export async function getTaskTypes(): Promise<TaskType[]> {
+  if (!supabaseConfigured) return []
+  const { data } = await supabase.from('task_types').select('*').order('sort')
+  return (data ?? []) as TaskType[]
+}
+
+export async function getMe(user: AppUser): Promise<Me> {
+  const { data } = await supabase.from('app_users').select('team_id,is_lead').eq('id', user.id).maybeSingle()
+  return { ...user, team_id: data?.team_id ?? null, is_lead: !!data?.is_lead }
+}
+
+export async function getMember(id: number): Promise<Member | null> {
+  const { data } = await supabase.from('app_users').select(MEMBER_COLS).eq('id', id).maybeSingle()
+  return (data as Member) ?? null
+}
+
+// Everyone `me` may see (not disabled), sorted by name.
+export async function visibleMembers(me: Me): Promise<Member[]> {
+  if (!supabaseConfigured) return []
+  const { data } = await supabase.from('app_users').select(MEMBER_COLS).neq('status', 'disabled').order('name')
+  return ((data ?? []) as Member[]).filter(m => canSee(me, m))
+}
+
+export async function tasksFor(memberIds: number[], opts: { includeDone?: boolean } = {}): Promise<Task[]> {
+  if (!supabaseConfigured || memberIds.length === 0) return []
+  let q = supabase.from('team_tasks').select('*').in('assignee_id', memberIds).order('due_date')
+  if (!opts.includeDone) q = q.is('done_at', null)
+  const { data } = await q
+  return (data ?? []) as Task[]
+}
+
+export async function openOverdueCounts(memberIds: number[]): Promise<Record<number, { open: number; overdue: number }>> {
+  const out: Record<number, { open: number; overdue: number }> = {}
+  const today = todayMY()
+  for (const t of await tasksFor(memberIds)) {
+    const c = (out[t.assignee_id] ??= { open: 0, overdue: 0 })
+    c.open++
+    if (t.due_date < today) c.overdue++
+  }
+  return out
+}
+
+export async function taskEvents(taskIds: number[]) {
+  if (taskIds.length === 0) return []
+  const { data } = await supabase.from('task_events').select('*').in('task_id', taskIds).order('at')
+  return (data ?? []) as { id: number; task_id: number; from_stage: string | null; to_stage: string; by_name: string | null; at: string }[]
+}
+
+// ---- writes (every one re-checks access) ---------------------------------------
+type R = { ok: boolean; message: string; task?: Task }
+
+export async function addTask(me: Me, input: { assigneeId: number; type: string; client: string; dueDate?: string; notes?: string }): Promise<R> {
+  const m = await getMember(input.assigneeId)
+  if (!m || !canEdit(me, m)) return { ok: false, message: "You can't add tasks for that person." }
+  const tt = (await getTaskTypes()).find(t => t.key === input.type)
+  if (!tt) return { ok: false, message: 'Unknown task type.' }
+  const problem = clientProblem(input.client)
+  if (problem) return { ok: false, message: problem }
+  const today = todayMY()
+  const due = input.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(input.dueDate) ? input.dueDate : addDays(today, tt.default_days)
+  const stage = STAGES[tt.kind][0].key
+  const { data, error } = await supabase.from('team_tasks').insert({
+    assignee_id: m.id, type: tt.key, client: input.client.trim(), notes: input.notes?.trim() || null,
+    stage, start_date: today, due_date: due, created_by: me.id,
+  }).select('*').single()
+  if (error) return { ok: false, message: error.message }
+  await supabase.from('task_events').insert({ task_id: data.id, from_stage: null, to_stage: stage, by_user_id: me.id, by_name: me.name })
+  return { ok: true, message: `Added ${tt.label} for ${input.client.trim()} (${m.name}), due ${due}.`, task: data as Task }
+}
+
+async function loadEditable(me: Me, taskId: number) {
+  const { data: t } = await supabase.from('team_tasks').select('*').eq('id', taskId).maybeSingle()
+  if (!t) return { error: 'Task not found.' as const }
+  const m = await getMember(t.assignee_id)
+  if (!m || !canEdit(me, m)) return { error: "You can't change that task." as const }
+  return { task: t as Task, member: m }
+}
+
+export async function moveStage(me: Me, taskId: number, toStage: string): Promise<R> {
+  const r = await loadEditable(me, taskId)
+  if ('error' in r) return { ok: false, message: r.error! }
+  const types = await getTaskTypes()
+  const kind = types.find(x => x.key === r.task.type)?.kind ?? 'side'
+  if (!STAGES[kind].some(s => s.key === toStage)) return { ok: false, message: 'Unknown stage for this task.' }
+  if (toStage === r.task.stage) return { ok: true, message: 'Already at that stage.', task: r.task }
+  const now = new Date().toISOString()
+  const { data, error } = await supabase.from('team_tasks')
+    .update({ stage: toStage, stage_started_at: now, done_at: toStage === 'done' ? now : null })
+    .eq('id', taskId).select('*').single()
+  if (error) return { ok: false, message: error.message }
+  await supabase.from('task_events').insert({ task_id: taskId, from_stage: r.task.stage, to_stage: toStage, by_user_id: me.id, by_name: me.name })
+  return { ok: true, message: `${r.task.client}: moved to ${stageLabel(types, { type: r.task.type, stage: toStage })}.`, task: data as Task }
+}
+
+export async function setDue(me: Me, taskId: number, dueDate: string): Promise<R> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) return { ok: false, message: 'Pick a valid date.' }
+  const r = await loadEditable(me, taskId)
+  if ('error' in r) return { ok: false, message: r.error! }
+  const { error } = await supabase.from('team_tasks').update({ due_date: dueDate }).eq('id', taskId)
+  if (error) return { ok: false, message: error.message }
+  return { ok: true, message: `${r.task.client}: due date now ${dueDate}.` }
+}
+
+export async function deleteTask(me: Me, taskId: number): Promise<R> {
+  const r = await loadEditable(me, taskId)
+  if ('error' in r) return { ok: false, message: r.error! }
+  const { error } = await supabase.from('team_tasks').delete().eq('id', taskId)
+  if (error) return { ok: false, message: error.message }
+  return { ok: true, message: `${r.task.client} task deleted.` }
+}

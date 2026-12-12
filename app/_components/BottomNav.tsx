@@ -28,6 +28,7 @@ export default function BottomNav({ role = "admin" }: { role?: string }) {
   const path = usePathname()
   const [moreOpen, setMoreOpen] = useState(false)
   const more: MoreTab[] = [
+    { href: "/team", label: "Team", ico: "👥" },
     ...MORE,
     ...(role === "admin" ? [{ href: "/admin", label: "Admin", ico: "🛡️" }] : []),
     { href: "/profile", label: "My profile", ico: "👤" },

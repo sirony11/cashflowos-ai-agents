@@ -4,6 +4,7 @@ import { sendMessage } from '@/lib/telegram'
 import { getRecords, getFunnel, rm, todayISO, type Rec } from '@/lib/records'
 import { propose, proposeAndNotify, runAutopilot } from '@/lib/actions'
 import { SCHEDULED, type ProposalDraft } from '@/agents/registry'
+import { sendTeamDigest } from '@/lib/team-digest'
 
 // 🔒 Don't edit — this keeps your robot safe.
 // THE ONE daily cron (Vercel Hobby allows 2; we ship 1, reserve the other).
@@ -123,8 +124,14 @@ export async function GET(req: Request) {
     }
   }
 
+  // ④ TEAM ALERTS — overdue / due-soon tasks to officers, leads and admins.
+  let team = { sent: 0, overdue: 0 }
+  try { team = await sendTeamDigest() } catch (e) { console.error('[CFO] team digest threw:', e) }
+
   return Response.json({
     ok: true,
+    team_alerts_sent: team.sent,
+    team_overdue: team.overdue,
     sent,
     recipients: to.length,
     needs_yes: proposed.length,

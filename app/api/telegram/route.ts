@@ -18,7 +18,9 @@ import { BOT_ACTION_TOOLS, ACTION_TOOL_NAMES, runBotAction } from '@/lib/bot-act
 import { SCHEDULED } from '@/agents/registry'
 import { jarvisIdentity, jarvisName } from '@/jarvis/config'
 import { logRun } from '@/lib/runs'
-import { telegramRole, logActivity } from '@/lib/auth'
+import { telegramRole, logActivity, type AppUser } from '@/lib/auth'
+import { TEAM_READ_TOOLS, TEAM_WRITE_TOOLS, TEAM_TOOL_NAMES, runTeamTool, botMe } from '@/lib/team-bot'
+import { todayMY } from '@/lib/team'
 
 // 🔒 Don't edit — this keeps your robot safe.
 // The Telegram brain + hands. This ONE webhook does three jobs:
@@ -287,7 +289,7 @@ async function handleMessage(msg: any): Promise<Response> {
     return Response.json({ ok: true })
   }
 
-  const answer = await answerWithTools(chatId, text, apiKey, viewer)
+  const answer = await answerWithTools(chatId, text, apiKey, viewer, who.user)
   await appendTurn(chatId, text, answer)
   await sendMessage(chatId, answer)
   return Response.json({ ok: true })
@@ -354,7 +356,8 @@ async function runAgentNow(
 // frustrated / out-of-scope / failed-twice ⇒ we log an 'escalated' run and hand
 // off, instead of inventing an answer.
 // ============================================================
-async function answerWithTools(chatId: number, text: string, apiKey: string, readOnly = false): Promise<string> {
+async function answerWithTools(chatId: number, text: string, apiKey: string, readOnly = false, user: AppUser | null = null): Promise<string> {
+  const teamMe = await botMe(user).catch(() => null)
   const rows = await getRecords()
   const recent = await loadTurns(chatId)
 
@@ -363,6 +366,10 @@ async function answerWithTools(chatId: number, text: string, apiKey: string, rea
     // This is CONTEXT ONLY. The rules below are absolute and come after it on
     // purpose, so nothing in the business profile can widen what Jarvis may do.
     jarvisIdentity() +
+    `Today is ${todayMY()} (Malaysia). Resolve relative dates ("Friday", "next week") from this date and pass YYYY-MM-DD.\n` +
+    (teamMe ? `The person messaging you is ${teamMe.name} (${teamMe.role}${teamMe.is_lead ? ', team lead' : ''}). ` +
+      `For the bank team task tracker (credit papers, account openings, reports, officers\x27 progress, overdue) use the team_* tools, not add_task. ` +
+      `Clients are identified by CODE only — if given a full company name, ask for the client code.\n` : '') +
     `You have READ tools (cash, funnel/pipeline, leads, invoices/owed, tasks, content, follow-ups, ` +
     `triage) and ACTION tools that DO things. Chain tools when useful (e.g. who_to_followup → ` +
     `draft_followup; or find an invoice → mark_invoice_paid). Keep replies short. Telegram formatting: ` +
@@ -392,7 +399,7 @@ async function answerWithTools(chatId: number, text: string, apiKey: string, rea
         model: 'claude-haiku-4-5',
         max_tokens: 1024,
         system,
-        tools: (readOnly ? BOT_TOOLS : [...BOT_TOOLS, ...BOT_ACTION_TOOLS]) as any,
+        tools: (readOnly ? [...BOT_TOOLS, ...TEAM_READ_TOOLS] : [...BOT_TOOLS, ...BOT_ACTION_TOOLS, ...TEAM_READ_TOOLS, ...TEAM_WRITE_TOOLS]) as any,
         messages,
       })
 
@@ -428,7 +435,9 @@ async function answerWithTools(chatId: number, text: string, apiKey: string, rea
       messages.push({ role: 'assistant', content: res.content })
       const toolResults: Anthropic.ToolResultBlockParam[] = await Promise.all(
         toolUses.map(async t => {
-          const out = ACTION_TOOL_NAMES.has(t.name) && readOnly
+          const out = TEAM_TOOL_NAMES.has(t.name)
+            ? await runTeamTool(t.name, t.input, teamMe, readOnly)
+            : ACTION_TOOL_NAMES.has(t.name) && readOnly
             ? 'Refused: this user is view-only.'
             : ACTION_TOOL_NAMES.has(t.name)
             ? await runBotAction(t.name, t.input, { chatId, thresholdRM: threshold(), rows })

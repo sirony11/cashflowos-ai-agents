@@ -2,6 +2,8 @@ import { redirect } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { getCurrentUser, listUsers } from '@/lib/auth'
 import AdminUsers from './AdminUsers'
+import AdminTeams from './AdminTeams'
+import { getTaskTypes, getTeams } from '@/lib/team'
 
 export const dynamic = 'force-dynamic'
 
@@ -14,6 +16,9 @@ export default async function AdminPage() {
   if (me.role !== 'admin') redirect('/')
 
   const users = await listUsers()
+  const [teams, types] = await Promise.all([getTeams(), getTaskTypes()])
+  const { data: tm } = await supabase.from('app_users').select('id,team_id,is_lead')
+  const teamOf = new Map((tm ?? []).map(r => [r.id, r]))
   const { data: activity } = await supabase
     .from('user_activity').select('id,user_name,action,detail,created_at')
     .order('created_at', { ascending: false }).limit(50)
@@ -25,7 +30,13 @@ export default async function AdminPage() {
 
       <AdminUsers
         meId={me.id}
-        users={users.map(u => ({ ...u, joined: fmt(u.created_at), lastLogin: fmt(u.last_login_at) }))}
+        teams={teams.map(t => ({ id: t.id, name: t.name }))}
+        users={users.map(u => ({ ...u, joined: fmt(u.created_at), lastLogin: fmt(u.last_login_at), team_id: teamOf.get(u.id)?.team_id ?? null, is_lead: !!teamOf.get(u.id)?.is_lead }))}
+      />
+
+      <AdminTeams
+        teams={teams.map(t => ({ id: t.id, name: t.name, count: (tm ?? []).filter(r => r.team_id === t.id).length }))}
+        types={types}
       />
 
       <h2 className="adm-h2">Login activity</h2>

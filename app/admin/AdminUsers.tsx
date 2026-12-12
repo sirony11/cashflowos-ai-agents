@@ -1,10 +1,11 @@
 'use client'
 import { useState, useTransition } from 'react'
 import Avatar from '@/app/_components/Avatar'
-import { deleteUser, inviteUser, resetLink, setDisabled, setRole, setTelegram } from './actions'
+import { deleteUser, inviteUser, resetLink, setDisabled, setRole, setTelegram, setUserTeam } from './actions'
 import type { AppUser, Role } from '@/lib/auth'
 
-type Row = AppUser & { joined: string; lastLogin: string }
+type Row = AppUser & { joined: string; lastLogin: string; team_id: number | null; is_lead: boolean }
+type TeamOpt = { id: number; name: string }
 type Result = { ok: boolean; message: string; token?: string }
 
 const NEW_DAYS = 7
@@ -14,7 +15,7 @@ const ROLE_HELP: Record<Role, string> = {
   viewer: 'Look only; bot answers questions only',
 }
 
-export default function AdminUsers({ users, meId }: { users: Row[]; meId: number }) {
+export default function AdminUsers({ users, meId, teams }: { users: Row[]; meId: number; teams: TeamOpt[] }) {
   const [filter, setFilter] = useState<'all' | Role>('all')
   const [open, setOpen] = useState<number | null>(null)
   const [inviting, setInviting] = useState(false)
@@ -63,7 +64,7 @@ export default function AdminUsers({ users, meId }: { users: Row[]; meId: number
         </div>
       ) : null}
 
-      {inviting ? <InviteForm pending={pending} onSubmit={(n, e, r) => { run(() => inviteUser(n, e, r), n); setInviting(false) }} /> : null}
+      {inviting ? <InviteForm teams={teams} pending={pending} onSubmit={(n, e, r, t, l) => { run(() => inviteUser(n, e, r, t, l), n); setInviting(false) }} /> : null}
 
       <div className="adm-grid">
         {shown.map(u => (
@@ -72,6 +73,7 @@ export default function AdminUsers({ users, meId }: { users: Row[]; meId: number
             <Avatar name={u.name} photo={u.photo} size={88} />
             <span className="adm-name">{u.name}</span>
             <span className={`adm-role r-${u.role}`}>{u.role}</span>
+            <span className="adm-date">{teams.find(t => t.id === u.team_id)?.name ?? 'No team'}{u.is_lead ? ' · Lead' : ''}</span>
             <span className="adm-date">🕒 {u.joined.split(',')[0]}</span>
             {u.status !== 'active' ? <span className="adm-status">{u.status === 'invited' ? 'Invite pending' : 'Disabled'}</span> : null}
           </button>
@@ -90,6 +92,8 @@ export default function AdminUsers({ users, meId }: { users: Row[]; meId: number
           onDisable={d => run(() => setDisabled(selected.id, d))}
           onDelete={() => { if (confirm(`Delete ${selected.name}? This can't be undone.`)) { run(() => deleteUser(selected.id)); setOpen(null) } }}
           onTelegram={tg => run(() => setTelegram(selected.id, tg))}
+          teams={teams}
+          onTeam={(teamId, lead) => run(() => setUserTeam(selected.id, teamId, lead))}
         />
       ) : null}
     </div>
@@ -100,12 +104,14 @@ function isNew(iso: string) {
   return Date.now() - new Date(iso).getTime() < NEW_DAYS * 864e5
 }
 
-function InviteForm({ pending, onSubmit }: { pending: boolean; onSubmit: (name: string, email: string, role: Role) => void }) {
+function InviteForm({ pending, onSubmit, teams }: { pending: boolean; teams: TeamOpt[]; onSubmit: (name: string, email: string, role: Role, teamId: number | null, lead: boolean) => void }) {
+  const [team, setTeam] = useState('')
+  const [lead, setLead] = useState(false)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [role, setR] = useState<Role>('staff')
   return (
-    <form className="adm-panel" onSubmit={e => { e.preventDefault(); onSubmit(name, email, role) }}>
+    <form className="adm-panel" onSubmit={e => { e.preventDefault(); onSubmit(name, email, role, team ? Number(team) : null, lead) }}>
       <h3>Invite a new user</h3>
       <div className="adm-fields">
         <input placeholder="Name" value={name} onChange={e => setName(e.target.value)} autoFocus />
@@ -115,6 +121,13 @@ function InviteForm({ pending, onSubmit }: { pending: boolean; onSubmit: (name: 
           <option value="staff">Staff</option>
           <option value="viewer">Viewer</option>
         </select>
+        <select value={team} onChange={e => setTeam(e.target.value)}>
+          <option value="">No team</option>
+          {teams.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+        </select>
+        <span style={{ display: 'flex', gap: 4, alignItems: 'center', fontSize: 14 }}>
+          <input type="checkbox" checked={lead} disabled={!team} onChange={e => setLead(e.target.checked)} /> Team lead
+        </span>
       </div>
       <p className="cap" style={{ margin: '6px 0 12px' }}>{ROLE_HELP[role]}</p>
       <button className="btn" disabled={pending || !name || !email}>Create invite link</button>
@@ -124,10 +137,13 @@ function InviteForm({ pending, onSubmit }: { pending: boolean; onSubmit: (name: 
 
 function UserPanel(p: {
   u: Row; isMe: boolean; pending: boolean
+  teams: TeamOpt[]; onTeam: (teamId: number | null, lead: boolean) => void
   onRole: (r: Role) => void; onLink: () => void; onDisable: (d: boolean) => void; onDelete: () => void; onTelegram: (tg: string) => void
 }) {
   const { u, isMe, pending } = p
   const [tg, setTg] = useState(u.telegram_id ?? '')
+  const [team, setTeam] = useState(u.team_id ? String(u.team_id) : '')
+  const [lead, setLead] = useState(u.is_lead)
   return (
     <div className="adm-panel">
       <div style={{ display: 'flex', gap: 14, alignItems: 'center', marginBottom: 12 }}>
@@ -145,6 +161,19 @@ function UserPanel(p: {
             <option value="staff">Staff</option>
             <option value="viewer">Viewer</option>
           </select>
+        </label>
+        <label>Team
+          <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <select value={team} disabled={pending} onChange={e => setTeam(e.target.value)}>
+              <option value="">No team</option>
+              {p.teams.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+            <span style={{ display: 'flex', gap: 4, alignItems: 'center', fontWeight: 400 }}>
+              <input type="checkbox" checked={lead} disabled={!team} onChange={e => setLead(e.target.checked)} /> Team lead
+            </span>
+            <button className="btn ghost" disabled={pending || (team === (u.team_id ? String(u.team_id) : '') && lead === u.is_lead)}
+              onClick={() => p.onTeam(team ? Number(team) : null, lead)}>Save</button>
+          </span>
         </label>
         <label>Telegram ID
           <span style={{ display: 'flex', gap: 6 }}>

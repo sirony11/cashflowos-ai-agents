@@ -1,0 +1,34 @@
+'use server'
+
+import { revalidatePath } from 'next/cache'
+import { getCurrentUser, logActivity } from '@/lib/auth'
+import { addTask, deleteTask, getMe, moveStage, setDue } from '@/lib/team'
+
+type Result = { ok: boolean; message: string }
+
+async function me() {
+  const u = await getCurrentUser()
+  if (!u) throw new Error('Please sign in again.')
+  return getMe(u)
+}
+
+async function after(r: Result, me: { id: number; name: string }, action: string): Promise<Result> {
+  if (r.ok) {
+    await logActivity(me, action, r.message)
+    revalidatePath('/', 'layout')
+  }
+  return { ok: r.ok, message: r.message }
+}
+
+export async function addTaskAction(input: { assigneeId: number; type: string; client: string; dueDate?: string; notes?: string }) {
+  const m = await me(); return after(await addTask(m, input), m, 'Added task')
+}
+export async function moveStageAction(taskId: number, stage: string) {
+  const m = await me(); return after(await moveStage(m, taskId, stage), m, 'Moved task')
+}
+export async function setDueAction(taskId: number, due: string) {
+  const m = await me(); return after(await setDue(m, taskId, due), m, 'Changed due date')
+}
+export async function deleteTaskAction(taskId: number) {
+  const m = await me(); return after(await deleteTask(m, taskId), m, 'Deleted task')
+}
