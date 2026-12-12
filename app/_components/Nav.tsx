@@ -33,14 +33,23 @@ export const NAV_GROUPS: { label: string; tabs: { href: string; label: string }[
 // Flat list kept for anything that wants every tab in one array.
 export const TABS = NAV_GROUPS.flatMap(g => g.tabs)
 
+// The Account group: Admin only for admins, My profile for everyone.
+export function accountTabs(role: string) {
+  return [
+    ...(role === "admin" ? [{ href: "/admin", label: "Admin" }] : []),
+    { href: "/profile", label: "My profile" },
+  ]
+}
+
 // `pendingCount` is an optional seam: pass it (from a server component that
 // already knows the number) to show the clay 🙋 badge on Approvals. We never
 // fetch here — a client nav must stay free of its own server round-trips.
-export default function Nav({ pendingCount }: { pendingCount?: number }) {
+export default function Nav({ pendingCount, role = "admin" }: { pendingCount?: number; role?: string }) {
   const path = usePathname()
+  const groups = [...NAV_GROUPS, { label: "Account", tabs: accountTabs(role) }]
   return (
     <nav className="nav">
-      {NAV_GROUPS.map(group => (
+      {groups.map(group => (
         <div className="nav-group" key={group.label}>
           <p className="nav-label">{group.label}</p>
           {group.tabs.map(t => (

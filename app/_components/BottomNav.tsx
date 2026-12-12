@@ -24,10 +24,15 @@ const MORE: MoreTab[] = [
   { href: '/vault', label: 'Vault', ico: '🗄️' },
 ]
 
-export default function BottomNav() {
+export default function BottomNav({ role = "admin" }: { role?: string }) {
   const path = usePathname()
   const [moreOpen, setMoreOpen] = useState(false)
-  const moreActive = MORE.some(t => t.href === path)
+  const more: MoreTab[] = [
+    ...MORE,
+    ...(role === "admin" ? [{ href: "/admin", label: "Admin", ico: "🛡️" }] : []),
+    { href: "/profile", label: "My profile", ico: "👤" },
+  ]
+  const moreActive = more.some(t => t.href === path)
   return (
     <>
       <nav className="bottomnav">
@@ -53,7 +58,7 @@ export default function BottomNav() {
           More
         </button>
       </nav>
-      <MoreSheet tabs={MORE} open={moreOpen} onClose={() => setMoreOpen(false)} />
+      <MoreSheet tabs={more} open={moreOpen} onClose={() => setMoreOpen(false)} />
     </>
   )
 }
