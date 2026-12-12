@@ -1,7 +1,7 @@
 import 'server-only'
 import { supabase, supabaseConfigured } from '@/lib/supabase'
 import { sendMessage } from '@/lib/telegram'
-import { getTaskTypes, getTeams, stageLabel, taskTiming, type Member, type Task } from '@/lib/team'
+import { checklistSummary, getTaskTypes, getTeams, stageLabel, taskTiming, todayMY, type Member, type Task } from '@/lib/team'
 
 // The morning team alert (runs from the daily cron, 9am Malaysia):
 //   • each officer with a linked Telegram ID → their overdue + due-within-2-days tasks
@@ -11,7 +11,8 @@ import { getTaskTypes, getTeams, stageLabel, taskTiming, type Member, type Task 
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
-export async function sendTeamDigest(): Promise<{ sent: number; overdue: number }> {
+// dryRun: build every message but send nothing — returns them for checking.
+export async function sendTeamDigest(opts: { dryRun?: boolean; today?: string } = {}): Promise<{ sent: number; overdue: number; preview?: { to: string; text: string }[] }> {
   if (!supabaseConfigured) return { sent: 0, overdue: 0 }
   const [{ data: users }, { data: tasks }, types, teams] = await Promise.all([
     supabase.from('app_users').select('id,name,role,status,photo,telegram_id,team_id,is_lead').neq('status', 'disabled'),
@@ -30,14 +31,40 @@ export async function sendTeamDigest(): Promise<{ sent: number; overdue: number 
   const overdue = open.filter(x => x.status === 'overdue').sort((a, b) => a.daysLeft - b.daysLeft)
   const sends: Promise<unknown>[] = []
   const sentTo = new Set<string>()
-  const send = (chat: string, text: string) => { sentTo.add(chat); sends.push(sendMessage(chat, text)) }
+  const preview: { to: string; text: string }[] = []
+  const send = (chat: string, text: string) => {
+    sentTo.add(chat)
+    if (opts.dryRun) preview.push({ to: chat, text })
+    else sends.push(sendMessage(chat, text))
+  }
 
-  // ① officers
+  const isDrawdown = (t: Task) => types.find(y => y.key === t.type)?.kind === 'drawdown'
+  const isMonday = new Date((opts.today ?? todayMY()) + 'T00:00:00Z').getUTCDay() === 1
+
+  // ① officers (loan drawdowns have their own countdown below)
   for (const p of people) {
     if (!p.telegram_id || p.status !== 'active') continue
-    const mine = open.filter(x => x.t.assignee_id === p.id && (x.status === 'overdue' || x.status === 'due_soon'))
+    const mine = open.filter(x => x.t.assignee_id === p.id && !isDrawdown(x.t) && (x.status === 'overdue' || x.status === 'due_soon'))
       .sort((a, b) => a.daysLeft - b.daysLeft)
     if (mine.length) send(p.telegram_id, `⏰ <b>Your tasks needing attention</b>\n${mine.map(x => line(x)).join('\n')}`)
+  }
+
+  // ①b loan drawdown countdown → the officer who owns it.
+  //     More than 7 days left: weekly (Mondays). 7 days or less, or past the date: every day.
+  for (const p of people) {
+    if (!p.telegram_id || p.status !== 'active') continue
+    const dd = open.filter(x => x.t.assignee_id === p.id && isDrawdown(x.t) && (x.daysLeft <= 7 || isMonday))
+      .sort((a, b) => a.daysLeft - b.daysLeft)
+    if (!dd.length) continue
+    const lines = dd.map(x => {
+      const when = x.daysLeft < 0 ? `<b>${-x.daysLeft} day${x.daysLeft === -1 ? "" : "s"} PAST drawdown date</b>`
+        : x.daysLeft === 0 ? '<b>drawdown TODAY</b>'
+        : `<b>${x.daysLeft} day${x.daysLeft === 1 ? '' : 's'}</b> to drawdown`
+      const ck = checklistSummary(x.t.checklist)
+      const todo = ck.pending.length ? `\n   Outstanding: ${ck.pending.map(c => esc(c.label)).join(', ')}` : (ck.total ? '\n   ✅ Checklist complete' : '')
+      return `• ${esc(x.t.client)} — ${when} (${x.t.due_date})${todo}`
+    })
+    send(p.telegram_id, `🏦 <b>Loan drawdown countdown</b>\n${lines.join('\n')}`)
   }
 
   // ② team leads
@@ -64,6 +91,7 @@ export async function sendTeamDigest(): Promise<{ sent: number; overdue: number 
     for (const chat of admins) send(chat, text)
   }
 
+  if (opts.dryRun) return { sent: 0, overdue: overdue.length, preview }
   const results = await Promise.allSettled(sends)
   return { sent: results.filter(r => r.status === 'fulfilled').length, overdue: overdue.length }
 }

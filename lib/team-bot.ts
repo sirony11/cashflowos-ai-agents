@@ -3,7 +3,7 @@ import { supabase } from '@/lib/supabase'
 import { matchesDue, resolveWindow, weekBounds } from '@/lib/task-filter'
 import type { AppUser } from '@/lib/auth'
 import {
-  STAGES, addTask, getMe, getTaskTypes, moveStage, setDue, stageLabel, taskTiming, tasksFor, todayMY, visibleMembers,
+  STAGES, DRAWDOWN_CHECKLIST, addTask, checklistSummary, setChecklist, getMe, getTaskTypes, moveStage, setDue, stageLabel, taskTiming, tasksFor, todayMY, visibleMembers,
   type Me, type Member,
 } from '@/lib/team'
 
@@ -43,7 +43,7 @@ export const TEAM_WRITE_TOOLS = [
   {
     name: 'team_add_task',
     description:
-      'Add a task to the team tracker. type: new_proposal | annual_review | memo | account_opening | report | other. ' +
+      'Add a task to the team tracker. type: new_proposal | annual_review | memo | account_opening | report | other | drawdown (loan drawdown — due_date REQUIRED: the drawdown date). ' +
       'client must be a client CODE or nickname (never a full legal name, IC or account number). ' +
       'due_date optional YYYY-MM-DD (default comes from the task type). person: "me" or a member name.',
     input_schema: {
@@ -63,6 +63,7 @@ export const TEAM_WRITE_TOOLS = [
     description:
       `Move a team task to a stage and/or change its due date. Find it by client code (and person if ambiguous). ` +
       `Credit paper stages: ${paperStages}. Side task stages: ${sideStages}. ` +
+      `Loan drawdown stages: preparing, done (Drawn down). For drawdown checklist use checklist_item + checklist_state, e.g. "A-017 valuation report received" → valuation/done, "no feasibility study needed for A-017" → feasibility/na. ` +
       `Use for "A-017 paper submitted to credit", "mark the ABC account opening done", "push A-017 due date to 2026-12-30".`,
     input_schema: {
       type: 'object' as const,
@@ -70,6 +71,8 @@ export const TEAM_WRITE_TOOLS = [
         client: { type: 'string' },
         person: { type: 'string' },
         stage: { type: 'string', description: 'Stage key.' },
+        checklist_item: { type: 'string', enum: DRAWDOWN_CHECKLIST.map(c => c.key), description: 'Loan drawdown checklist item: ' + DRAWDOWN_CHECKLIST.map(c => `${c.key} (${c.label})`).join(', ') },
+        checklist_state: { type: 'string', enum: ['done', 'na', 'pending'], description: 'done = ticked, na = not applicable, pending = undo.' },
         due_date: { type: 'string', description: 'YYYY-MM-DD' },
       },
       required: ['client'],
@@ -127,6 +130,10 @@ export async function runTeamTool(name: string, input: any, me: Me | null, readO
           stage: stageLabel(types, x.t),
           days_open: x.daysOpen, days_in_stage: x.daysInStage,
           due: x.t.due_date, status: x.status, days_left: x.daysLeft,
+          ...(x.t.checklist?.length ? {
+            checklist: x.t.checklist.map(c => `${c.label}: ${c.state === 'done' ? 'done' : c.state === 'na' ? 'not applicable' : 'PENDING'}`),
+            checklist_outstanding: checklistSummary(x.t.checklist).pending.length,
+          } : {}),
         }))
       return JSON.stringify({
         status: 'ok', today, week_bounds: weekBounds(today),
@@ -161,8 +168,12 @@ export async function runTeamTool(name: string, input: any, me: Me | null, readO
       })
       const out: string[] = []
       if (input?.stage) { const r = await moveStage(me, hits[0].id, String(input.stage)); out.push(r.message); if (!r.ok) return JSON.stringify({ status: 'error', message: r.message }) }
+      if (input?.checklist_item) {
+        const r = await setChecklist(me, hits[0].id, String(input.checklist_item), String(input.checklist_state || 'done') as any)
+        out.push(r.message); if (!r.ok) return JSON.stringify({ status: 'error', message: r.message })
+      }
       if (input?.due_date) { const r = await setDue(me, hits[0].id, String(input.due_date)); out.push(r.message); if (!r.ok) return JSON.stringify({ status: 'error', message: r.message }) }
-      return JSON.stringify({ status: out.length ? 'updated' : 'noop', message: out.join(' ') || 'Nothing to change — give a stage or due date.' })
+      return JSON.stringify({ status: out.length ? 'updated' : 'noop', message: out.join(' ') || 'Nothing to change — give a stage, due date or checklist item.' })
     }
     return JSON.stringify({ status: 'error', message: 'Unknown team tool.' })
   } catch (e: any) {

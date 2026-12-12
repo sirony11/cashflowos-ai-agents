@@ -14,6 +14,13 @@ export async function GET(req: Request) {
   const authed = !!secret && req.headers.get('authorization') === `Bearer ${secret}`
   if (!authed) return new Response('forbidden', { status: 401 })
 
+  // ?dry=1 → build the messages but send nothing (for checking). ?monday=1 forces the weekly drawdown run.
+  const url = new URL(req.url)
+  if (url.searchParams.get('dry') === '1') {
+    const forceMonday = url.searchParams.get('monday') === '1' ? '2026-12-14' : undefined
+    const team = await sendTeamDigest({ dryRun: true, today: forceMonday })
+    return Response.json({ ok: true, dry_run: true, team_overdue: team.overdue, messages: team.preview })
+  }
   const team = await sendTeamDigest()
   return Response.json({ ok: true, team_alerts_sent: team.sent, team_overdue: team.overdue })
 }

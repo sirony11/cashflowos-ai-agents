@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { getCurrentUser, logActivity } from '@/lib/auth'
-import { addTask, deleteTask, getMe, moveStage, setDue } from '@/lib/team'
+import { addTask, deleteTask, getMe, moveStage, setChecklist, setDue } from '@/lib/team'
 
 type Result = { ok: boolean; message: string }
 
@@ -31,4 +31,8 @@ export async function setDueAction(taskId: number, due: string) {
 }
 export async function deleteTaskAction(taskId: number) {
   const m = await me(); return after(await deleteTask(m, taskId), m, 'Deleted task')
+}
+
+export async function setChecklistAction(taskId: number, key: string, state: 'pending' | 'done' | 'na') {
+  const m = await me(); return after(await setChecklist(m, taskId, key, state), m, 'Updated checklist')
 }

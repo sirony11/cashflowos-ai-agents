@@ -53,7 +53,7 @@ function TypeRow({ t, pending, run }: { t: TaskType; pending: boolean; run: (fn:
   const [d, setD] = useState(String(t.default_days))
   return (
     <div className="adm-fields" style={{ alignItems: 'center', marginBottom: 8 }}>
-      <span style={{ flex: 1, fontSize: 14 }}>{t.label} <span className="cap" style={{ fontSize: 12 }}>({t.kind === 'paper' ? 'credit paper' : 'side task'})</span></span>
+      <span style={{ flex: 1, fontSize: 14 }}>{t.label} <span className="cap" style={{ fontSize: 12 }}>({t.kind === 'paper' ? 'credit paper' : t.kind === 'drawdown' ? 'loan drawdown' : 'side task'})</span></span>
       <input type="number" min={1} max={365} value={d} onChange={e => setD(e.target.value)} style={{ width: 80 }} />
       <span className="cap" style={{ margin: 0 }}>days</span>
       <button className="btn ghost" disabled={pending || d === String(t.default_days)} onClick={() => run(() => setTypeDays(t.key, Number(d)))}>Save</button>

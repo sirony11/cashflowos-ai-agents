@@ -1,9 +1,11 @@
 'use client'
 import Link from 'next/link'
 import { useState, useTransition } from 'react'
-import { addTaskAction, deleteTaskAction, moveStageAction, setDueAction } from '../actions'
+import { addTaskAction, deleteTaskAction, moveStageAction, setChecklistAction, setDueAction } from '../actions'
 
-type TaskType = { key: string; label: string; kind: 'paper' | 'side'; default_days: number }
+type Kind = 'paper' | 'side' | 'drawdown'
+type TaskType = { key: string; label: string; kind: Kind; default_days: number }
+type CheckItem = { key: string; label: string; state: 'pending' | 'done' | 'na' }
 type Row = {
   id: number; client: string; notes: string | null; type: string; typeLabel: string
   stage: string; stageLabel: string; stages: { key: string; label: string }[]
@@ -11,6 +13,8 @@ type Row = {
   daysOpen: number; daysInStage: number; daysLeft: number
   status: 'done' | 'overdue' | 'due_soon' | 'on_track'
   history: { at: string; to: string; by: string }[]
+  kind: Kind
+  checklist: CheckItem[] | null
 }
 
 const STATUS_TEXT = (r: Row) =>
@@ -28,7 +32,7 @@ export default function TaskBoard(p: { memberId: number; editable: boolean; type
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [adding, setAdding] = useState(false)
   const [pending, start] = useTransition()
-  const [filter, setFilter] = useState<'all' | 'paper' | 'side'>('all')
+  const [filter, setFilter] = useState<'all' | Kind>('all')
 
   const run = (fn: () => Promise<{ ok: boolean; message: string }>, then?: () => void) =>
     start(async () => {
@@ -47,19 +51,19 @@ export default function TaskBoard(p: { memberId: number; editable: boolean; type
       </p>
 
       <div className="adm-tabs">
-        {(['all', 'paper', 'side'] as const).map(f => (
+        {(['all', 'paper', 'side', 'drawdown'] as const).map(f => (
           <button key={f} className={`adm-tab${filter === f ? ' on' : ''}`} onClick={() => setFilter(f)}>
-            {f === 'all' ? 'All' : f === 'paper' ? 'Credit papers' : 'Side tasks'}
+            {f === 'all' ? 'All' : f === 'paper' ? 'Credit papers' : f === 'side' ? 'Side tasks' : 'Loan drawdowns'}
           </button>
         ))}
         <Link className="adm-tab" href={p.showingDone ? `/team/${p.memberId}` : `/team/${p.memberId}?done=1`} style={{ textDecoration: 'none' }}>
           {p.showingDone ? 'Hide done' : 'Show done'}
         </Link>
-        {p.editable ? <button className="btn" style={{ marginLeft: 'auto' }} onClick={() => setAdding(v => !v)}>+ Add task</button> : null}
+        {p.editable ? <button className="btn" style={{ marginLeft: 'auto' }} onClick={() => setAdding(v => !v)}>{filter === 'drawdown' ? '+ Add drawdown' : '+ Add task'}</button> : null}
       </div>
 
       {msg ? <div className={`adm-msg ${msg.ok ? 'ok' : 'bad'}`} onClick={() => setMsg(null)}>{msg.text}</div> : null}
-      {adding ? <AddForm {...p} pending={pending} onAdd={(v) => run(() => addTaskAction({ assigneeId: p.memberId, ...v }), () => setAdding(false))} /> : null}
+      {adding ? <AddForm {...p} key={filter} startKind={filter === 'all' ? undefined : filter} pending={pending} onAdd={(v) => run(() => addTaskAction({ assigneeId: p.memberId, ...v }), () => setAdding(false))} /> : null}
 
       {shown.length === 0 ? <p className="cap">No tasks here.</p> : null}
       <div className="tt-list">
@@ -69,10 +73,11 @@ export default function TaskBoard(p: { memberId: number; editable: boolean; type
   )
 }
 
-function AddForm(p: { types: TaskType[]; today: string; pending: boolean; onAdd: (v: { type: string; client: string; dueDate: string; notes: string }) => void }) {
-  const [type, setType] = useState(p.types[0]?.key ?? '')
+function AddForm(p: { types: TaskType[]; today: string; pending: boolean; startKind?: Kind; onAdd: (v: { type: string; client: string; dueDate: string; notes: string }) => void }) {
+  const [type, setType] = useState((p.startKind && p.types.find(t => t.kind === p.startKind)?.key) || p.types[0]?.key || '')
   const days = (k: string) => p.types.find(t => t.key === k)?.default_days ?? 7
-  const [due, setDue] = useState(addDays(p.today, days(type)))
+  const isDD = (k: string) => p.types.find(t => t.key === k)?.kind === 'drawdown'
+  const [due, setDue] = useState(isDD(type) ? '' : addDays(p.today, days(type)))
   const [client, setClient] = useState('')
   const [notes, setNotes] = useState('')
   return (
@@ -80,23 +85,29 @@ function AddForm(p: { types: TaskType[]; today: string; pending: boolean; onAdd:
       <h3>New task</h3>
       <div className="adm-fields">
         <label>Type
-          <select value={type} onChange={e => { setType(e.target.value); setDue(addDays(p.today, days(e.target.value))) }}>
+          <select value={type} onChange={e => { setType(e.target.value); setDue(isDD(e.target.value) ? '' : addDays(p.today, days(e.target.value))) }}>
             <optgroup label="Credit papers">{p.types.filter(t => t.kind === 'paper').map(t => <option key={t.key} value={t.key}>{t.label}</option>)}</optgroup>
             <optgroup label="Side tasks">{p.types.filter(t => t.kind === 'side').map(t => <option key={t.key} value={t.key}>{t.label}</option>)}</optgroup>
+            <optgroup label="Loan drawdowns">{p.types.filter(t => t.kind === 'drawdown').map(t => <option key={t.key} value={t.key}>{t.label}</option>)}</optgroup>
           </select>
         </label>
         <label>Client code / nickname
           <input value={client} onChange={e => setClient(e.target.value)} placeholder="e.g. A-017 or ABC Mfg" maxLength={40} />
         </label>
-        <label>Due date
-          <input type="date" value={due} min={p.today} onChange={e => setDue(e.target.value)} />
+        <label>{isDD(type) ? 'Drawdown due date' : 'Due date'}
+          <input type="date" value={due} min={p.today} required={isDD(type)} onChange={e => setDue(e.target.value)} />
         </label>
       </div>
       <label className="adm-fields" style={{ marginTop: 10 }}>
         <input style={{ flex: 1 }} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Notes (optional)" />
       </label>
+      {isDD(type) ? (
+        <p className="cap" style={{ margin: '8px 0 0', fontSize: 12 }}>
+          🔔 Telegram reminder every Monday with the days left; daily once it is 7 days or less. Checklist: solicitor, valuation, feasibility, account opening.
+        </p>
+      ) : null}
       <p className="cap" style={{ margin: '8px 0 12px', fontSize: 12 }}>⚠️ No full client names, IC or account numbers — use your client code.</p>
-      <button className="btn" disabled={p.pending || !client.trim()}>Add task</button>
+      <button className="btn" disabled={p.pending || !client.trim() || (isDD(type) && !due)}>{isDD(type) ? 'Add drawdown' : 'Add task'}</button>
     </form>
   )
 }
@@ -130,10 +141,17 @@ function TaskCard({ r, editable, pending, run }: {
       </div>
 
       <div className="tt-meta">
+        {r.kind === 'drawdown' && !r.done_at ? (
+          <span style={{ fontWeight: 700, color: r.daysLeft < 0 ? 'var(--rust)' : r.daysLeft <= 7 ? 'var(--honey)' : 'var(--ink)' }}>
+            🏦 {r.daysLeft < 0 ? `${-r.daysLeft} day${r.daysLeft === -1 ? "" : "s"} past drawdown date` : r.daysLeft === 0 ? 'Drawdown today' : `${r.daysLeft} days to drawdown`}
+          </span>
+        ) : null}
         <span>⏱ Day {r.daysOpen + 1} since start ({nice(r.start_date)})</span>
         <span>📍 {r.daysInStage} day{r.daysInStage === 1 ? '' : 's'} in this stage</span>
         <span>📅 Due {nice(r.due_date)}</span>
       </div>
+
+      {r.checklist?.length ? <Checklist r={r} editable={editable} pending={pending} run={run} /> : null}
 
       {editable ? (
         <div className="btnrow" style={{ flexWrap: 'wrap', marginTop: 10 }}>
@@ -163,6 +181,32 @@ function TaskCard({ r, editable, pending, run }: {
           {r.history.map((h, i) => <li key={i}><b>{h.at}</b> → {h.to}{h.by ? ` · ${h.by}` : ''}</li>)}
         </ul>
       ) : null}
+    </div>
+  )
+}
+
+function Checklist({ r, editable, pending, run }: {
+  r: Row; editable: boolean; pending: boolean
+  run: (fn: () => Promise<{ ok: boolean; message: string }>) => void
+}) {
+  const list = r.checklist ?? []
+  const settled = list.filter(c => c.state !== 'pending').length
+  return (
+    <div className="dd-check">
+      <div className="dd-check-head">Checklist <span className="cap" style={{ margin: 0 }}>· {settled}/{list.length} settled</span></div>
+      {list.map(c => (
+        <div key={c.key} className={`dd-item s-${c.state}`}>
+          <span className="dd-label">{c.state === 'done' ? '✅' : c.state === 'na' ? '➖' : '⬜'} {c.label}</span>
+          {editable ? (
+            <span className="dd-opts">
+              <button className={`dd-opt${c.state === 'done' ? ' on' : ''}`} disabled={pending}
+                onClick={() => run(() => setChecklistAction(r.id, c.key, c.state === 'done' ? 'pending' : 'done'))}>✓ Done</button>
+              <button className={`dd-opt${c.state === 'na' ? ' on' : ''}`} disabled={pending}
+                onClick={() => run(() => setChecklistAction(r.id, c.key, c.state === 'na' ? 'pending' : 'na'))}>N/A</button>
+            </span>
+          ) : <span className="cap" style={{ margin: 0 }}>{c.state === 'done' ? 'Done' : c.state === 'na' ? 'Not applicable' : 'Pending'}</span>}
+        </div>
+      ))}
     </div>
   )
 }

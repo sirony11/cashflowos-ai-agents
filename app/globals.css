@@ -361,3 +361,14 @@ code {
 .home-officer td:first-child { padding-left: 34px; }
 .home-officer td { font-size: 13px; }
 @media (max-width: 768px) { .home-tiles { grid-template-columns: 1fr 1fr 1fr; gap: 8px; } .home-tile b { font-size: 20px; } .tbl th.num, .tbl td.num { width: auto; } }
+
+/* ---------- Loan drawdown checklist ---------- */
+.dd-check { margin-top: 12px; border: 1px solid var(--line); border-radius: var(--r-8); background: var(--paper); padding: 8px 12px; }
+.dd-check-head { font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+.dd-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; flex-wrap: wrap; }
+.dd-item:first-of-type { border-top: none; }
+.dd-item.s-na .dd-label { color: var(--ink-soft); text-decoration: line-through; }
+.dd-opts { display: flex; gap: 6px; }
+.dd-opt { font: inherit; font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: var(--r-pill); border: 1px solid var(--line-2); background: var(--card); color: var(--ink-soft); cursor: pointer; }
+.dd-opt.on { background: var(--sage); border-color: var(--sage); color: #FFFDF9; }
+.dd-item.s-na .dd-opt.on { background: var(--ink-soft); border-color: var(--ink-soft); }

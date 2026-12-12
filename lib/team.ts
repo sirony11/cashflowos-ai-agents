@@ -6,16 +6,28 @@ import type { AppUser } from '@/lib/auth'
 // Used by the web app (Team pages) AND the Telegram bot, so the rules are identical.
 
 export type Team = { id: number; name: string; sort: number }
-export type TaskType = { key: string; label: string; kind: 'paper' | 'side'; default_days: number; sort: number }
+export type Kind = 'paper' | 'side' | 'drawdown'
+export type TaskType = { key: string; label: string; kind: Kind; default_days: number; sort: number }
+export type CheckState = 'pending' | 'done' | 'na'
+export type CheckItem = { key: string; label: string; state: CheckState }
 export type Member = Pick<AppUser, 'id' | 'name' | 'role' | 'status' | 'photo' | 'telegram_id'> & { team_id: number | null; is_lead: boolean }
 export type Task = {
   id: number; assignee_id: number; type: string; client: string; notes: string | null
   stage: string; stage_started_at: string; start_date: string; due_date: string
   done_at: string | null; created_at: string
+  checklist?: CheckItem[] | null
 }
 export type Me = AppUser & { team_id?: number | null; is_lead?: boolean }
 
-export const STAGES: Record<'paper' | 'side', { key: string; label: string }[]> = {
+// Loan drawdown checklist — every new drawdown starts with these, each pending.
+export const DRAWDOWN_CHECKLIST: { key: string; label: string }[] = [
+  { key: 'solicitor', label: 'Solicitor appointed' },
+  { key: 'valuation', label: 'Valuation report' },
+  { key: 'feasibility', label: 'Feasibility study' },
+  { key: 'account_opening', label: 'Account opening' },
+]
+
+export const STAGES: Record<Kind, { key: string; label: string }[]> = {
   paper: [
     { key: 'gathering', label: 'Info gathering' },
     { key: 'drafting', label: 'Drafting' },
@@ -23,6 +35,10 @@ export const STAGES: Record<'paper' | 'side', { key: string; label: string }[]> 
     { key: 'submitted', label: 'Submitted to Credit' },
     { key: 'queries', label: 'Credit queries' },
     { key: 'done', label: 'Approved / Done' },
+  ],
+  drawdown: [
+    { key: 'preparing', label: 'Preparing' },
+    { key: 'done', label: 'Drawn down' },
   ],
   side: [
     { key: 'todo', label: 'To do' },
@@ -53,7 +69,7 @@ export function taskTiming(t: Task) {
 
 export function stageLabel(types: TaskType[], t: Pick<Task, 'type' | 'stage'>) {
   const kind = types.find(x => x.key === t.type)?.kind ?? 'side'
-  return STAGES[kind].find(s => s.key === t.stage)?.label ?? t.stage
+  return (STAGES[kind] ?? STAGES.side).find(s => s.key === t.stage)?.label ?? t.stage
 }
 
 // ---- access rules -------------------------------------------------------------
@@ -144,11 +160,14 @@ export async function addTask(me: Me, input: { assigneeId: number; type: string;
   const problem = clientProblem(input.client)
   if (problem) return { ok: false, message: problem }
   const today = todayMY()
-  const due = input.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(input.dueDate) ? input.dueDate : addDays(today, tt.default_days)
+  const validDue = !!input.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(input.dueDate)
+  if (tt.kind === 'drawdown' && !validDue) return { ok: false, message: 'Enter the drawdown due date.' }
+  const due = validDue ? input.dueDate! : addDays(today, tt.default_days)
   const stage = STAGES[tt.kind][0].key
   const { data, error } = await supabase.from('team_tasks').insert({
     assignee_id: m.id, type: tt.key, client: input.client.trim(), notes: input.notes?.trim() || null,
     stage, start_date: today, due_date: due, created_by: me.id,
+    checklist: tt.kind === 'drawdown' ? DRAWDOWN_CHECKLIST.map(c => ({ ...c, state: 'pending' })) : null,
   }).select('*').single()
   if (error) return { ok: false, message: error.message }
   await supabase.from('task_events').insert({ task_id: data.id, from_stage: null, to_stage: stage, by_user_id: me.id, by_name: me.name })
@@ -168,7 +187,7 @@ export async function moveStage(me: Me, taskId: number, toStage: string): Promis
   if ('error' in r) return { ok: false, message: r.error! }
   const types = await getTaskTypes()
   const kind = types.find(x => x.key === r.task.type)?.kind ?? 'side'
-  if (!STAGES[kind].some(s => s.key === toStage)) return { ok: false, message: 'Unknown stage for this task.' }
+  if (!(STAGES[kind] ?? STAGES.side).some(s => s.key === toStage)) return { ok: false, message: 'Unknown stage for this task.' }
   if (toStage === r.task.stage) return { ok: true, message: 'Already at that stage.', task: r.task }
   const now = new Date().toISOString()
   const { data, error } = await supabase.from('team_tasks')
@@ -194,4 +213,24 @@ export async function deleteTask(me: Me, taskId: number): Promise<R> {
   const { error } = await supabase.from('team_tasks').delete().eq('id', taskId)
   if (error) return { ok: false, message: error.message }
   return { ok: true, message: `${r.task.client} task deleted.` }
+}
+
+export async function setChecklist(me: Me, taskId: number, key: string, state: CheckState): Promise<R> {
+  if (!['pending', 'done', 'na'].includes(state)) return { ok: false, message: 'State must be done, na or pending.' }
+  const r = await loadEditable(me, taskId)
+  if ('error' in r) return { ok: false, message: r.error! }
+  const list = (r.task.checklist ?? []) as CheckItem[]
+  const item = list.find(c => c.key === key)
+  if (!item) return { ok: false, message: 'That checklist item is not on this task.' }
+  const next = list.map(c => (c.key === key ? { ...c, state } : c))
+  const { error } = await supabase.from('team_tasks').update({ checklist: next }).eq('id', taskId)
+  if (error) return { ok: false, message: error.message }
+  const word = state === 'done' ? 'ticked' : state === 'na' ? 'marked Not applicable' : 'reset to pending'
+  return { ok: true, message: `${r.task.client}: ${item.label} ${word}.` }
+}
+
+export function checklistSummary(list: CheckItem[] | null | undefined) {
+  const items = list ?? []
+  const pending = items.filter(c => c.state === 'pending')
+  return { total: items.length, done: items.filter(c => c.state === 'done').length, na: items.filter(c => c.state === 'na').length, pending }
 }

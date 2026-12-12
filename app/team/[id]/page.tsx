@@ -29,7 +29,9 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
       ...taskTiming(t),
       typeLabel: types.find(x => x.key === t.type)?.label ?? t.type,
       stageLabel: stageLabel(types, t),
-      stages: STAGES[kind],
+      stages: STAGES[kind] ?? STAGES.side,
+      kind,
+      checklist: t.checklist ?? null,
       history: events.filter(e => e.task_id === t.id).map(e => ({
         at: new Date(e.at).toLocaleString('en-MY', { timeZone: 'Asia/Kuala_Lumpur', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }),
         to: stageLabel(types, { type: t.type, stage: e.to_stage }),
