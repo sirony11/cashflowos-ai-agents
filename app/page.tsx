@@ -1,3 +1,138 @@
-// Home = the Team overview.
-export { default } from './team/page'
+import Link from 'next/link'
+import { redirect } from 'next/navigation'
+import { getCurrentUser } from '@/lib/auth'
+import Avatar from '@/app/_components/Avatar'
+import { getMe, getTeams, taskTiming, tasksFor, visibleMembers, type Member, type Task } from '@/lib/team'
+
+// Home = what each role needs first:
+//   • Admin  → one row per team (with its lead): open, coming due, overdue — expand to see officers
+//   • Lead   → one row per officer in their team
+//   • Officer→ straight to their own task list
 export const dynamic = 'force-dynamic'
+
+const COMING_DAYS = 7   // "coming due" = due today or in the next 7 days (not yet overdue)
+
+type Counts = { open: number; coming: number; overdue: number }
+function count(tasks: Task[]): Counts {
+  const c = { open: 0, coming: 0, overdue: 0 }
+  for (const t of tasks) {
+    const { daysLeft } = taskTiming(t)
+    c.open++
+    if (daysLeft < 0) c.overdue++
+    else if (daysLeft <= COMING_DAYS) c.coming++
+  }
+  return c
+}
+const sum = (a: Counts[]) => a.reduce((s, c) => ({ open: s.open + c.open, coming: s.coming + c.coming, overdue: s.overdue + c.overdue }), { open: 0, coming: 0, overdue: 0 })
+
+function Nums({ c }: { c: Counts }) {
+  return (
+    <>
+      <td className="num">{c.open}</td>
+      <td className="num">{c.coming ? <span className="tt-pill due_soon">{c.coming}</span> : 0}</td>
+      <td className="num">{c.overdue ? <span className="tt-pill overdue">{c.overdue}</span> : 0}</td>
+    </>
+  )
+}
+
+function Tiles({ c }: { c: Counts }) {
+  return (
+    <div className="home-tiles">
+      <div className="home-tile"><span>Open tasks</span><b>{c.open}</b></div>
+      <div className="home-tile due_soon"><span>Coming due ({COMING_DAYS} days)</span><b>{c.coming}</b></div>
+      <div className="home-tile overdue"><span>Overdue</span><b>{c.overdue}</b></div>
+    </div>
+  )
+}
+
+function Person({ m }: { m: Member }) {
+  return (
+    <Link href={`/team/${m.id}`} className="home-person">
+      <Avatar name={m.name} photo={m.photo} size={28} />
+      <span>{m.name}</span>
+    </Link>
+  )
+}
+
+export default async function Home() {
+  const user = await getCurrentUser()
+  if (!user) redirect('/login')
+  const me = await getMe(user)
+
+  // Officers (and viewers): their own list is the home page.
+  if (me.role !== 'admin' && !me.is_lead) redirect(`/team/${me.id}`)
+
+  const members = await visibleMembers(me)
+  const tasks = await tasksFor(members.map(m => m.id))
+  const of = (id: number) => count(tasks.filter(t => t.assignee_id === id))
+
+  // ---- Team lead: their officers ----
+  if (me.role !== 'admin') {
+    const officers = members.filter(m => m.id !== me.id)
+    const rows = officers.map(m => ({ m, c: of(m.id) })).sort((a, b) => b.c.overdue - a.c.overdue || b.c.coming - a.c.coming)
+    const mine = of(me.id)
+    return (
+      <div>
+        <h1 className="ph">My team</h1>
+        <p className="cap">Your officers&apos; tasks. Coming due = due within {COMING_DAYS} days.</p>
+        <Tiles c={sum(rows.map(r => r.c))} />
+        <div style={{ overflowX: 'auto' }}>
+          <table className="tbl">
+            <thead><tr><th>Officer</th><th className="num">Open</th><th className="num">Coming due</th><th className="num">Overdue</th></tr></thead>
+            <tbody>
+              {rows.length === 0 ? <tr><td colSpan={4} className="cap">No officers in your team yet.</td></tr> : rows.map(({ m, c }) => (
+                <tr key={m.id}><td><Person m={m} /></td><Nums c={c} /></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="cap" style={{ marginTop: 16 }}>
+          Your own tasks: {mine.open} open, {mine.coming} coming due, {mine.overdue} overdue — <Link href={`/team/${me.id}`}>open my tasks</Link>
+        </p>
+      </div>
+    )
+  }
+
+  // ---- Admin: one row per team, by its lead ----
+  const teams = await getTeams()
+  const groups = [
+    ...teams.map(t => ({ id: String(t.id), name: t.name, people: members.filter(m => m.team_id === t.id) })),
+    { id: 'none', name: 'No team', people: members.filter(m => m.team_id == null && m.id !== me.id) },
+  ].filter(g => g.id !== 'none' || g.people.length)
+  const rows = groups.map(g => {
+    const leads = g.people.filter(p => p.is_lead)
+    const per = g.people.map(p => ({ m: p, c: of(p.id) }))
+    return { g, leads, per, c: sum(per.map(x => x.c)) }
+  })
+
+  return (
+    <div>
+      <h1 className="ph">Overview</h1>
+      <p className="cap">All teams, by team lead. Coming due = due within {COMING_DAYS} days. Officers are listed under each team; tap a name to open their tasks.</p>
+      <Tiles c={sum(rows.map(r => r.c))} />
+      <div style={{ overflowX: 'auto' }}>
+        <table className="tbl home-tbl">
+          <thead><tr><th>Team lead</th><th>Team</th><th className="num">Open</th><th className="num">Coming due</th><th className="num">Overdue</th></tr></thead>
+          <tbody>
+            {rows.length === 0 ? <tr><td colSpan={5} className="cap">No teams yet — add them in Admin.</td></tr> : null}
+          </tbody>
+          {rows.map(({ g, leads, per, c }) => (
+            <tbody key={g.id} className="home-group">
+              <tr className="home-team">
+                <td>{leads.length ? leads.map(l => <Person key={l.id} m={l} />) : <span className="cap">No lead set</span>}</td>
+                <td><b>{g.name}</b> <span className="cap">· {g.people.length} people</span></td>
+                <Nums c={c} />
+              </tr>
+              {per.sort((a, b) => b.c.overdue - a.c.overdue || b.c.coming - a.c.coming).map(({ m, c: pc }) => (
+                <tr key={m.id} className="home-officer">
+                  <td colSpan={2}><Person m={m} />{m.is_lead ? <span className="cap"> · lead</span> : null}</td>
+                  <Nums c={pc} />
+                </tr>
+              ))}
+            </tbody>
+          ))}
+        </table>
+      </div>
+    </div>
+  )
+}

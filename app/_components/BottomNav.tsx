@@ -6,8 +6,8 @@ import { usePathname } from 'next/navigation'
 export default function BottomNav({ role = 'admin', meId }: { role?: string; meId?: number }) {
   const path = usePathname()
   const tabs = [
-    { href: '/team', label: 'Team', ico: '👥', active: path === '/' || path === '/team' },
-    ...(meId ? [{ href: `/team/${meId}`, label: 'My tasks', ico: '✅', active: path === `/team/${meId}` }] : []),
+    { href: '/', label: 'Home', ico: '🏠', active: path === '/' || path === `/team/${meId}` },
+    { href: '/team', label: 'Team', ico: '👥', active: path === '/team' },
     ...(role === 'admin' ? [{ href: '/admin', label: 'Admin', ico: '🛡️', active: path === '/admin' }] : []),
     { href: '/profile', label: 'Profile', ico: '👤', active: path === '/profile' },
   ]

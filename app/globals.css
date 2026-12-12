@@ -346,3 +346,18 @@ code {
 .nav-team { font-size: 12px; font-weight: 600; color: var(--ink-soft); margin: 6px 0 2px 11px; }
 .nav a.nav-person { padding-left: 20px; font-size: 13px; }
 .nav-badge.late { background: var(--rust); }
+
+/* ---------- Role home page ---------- */
+.home-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 0 0 18px; }
+.home-tile { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-13); padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+.home-tile span { font-size: 12px; color: var(--ink-soft); font-weight: 600; }
+.home-tile b { font-size: 26px; }
+.home-tile.due_soon b { color: var(--honey); }
+.home-tile.overdue b { color: var(--rust); }
+.tbl th.num, .tbl td.num { text-align: center; width: 110px; }
+.home-person { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; margin-right: 10px; }
+.home-person:hover span { text-decoration: underline; }
+.home-team td { background: var(--paper-2); }
+.home-officer td:first-child { padding-left: 34px; }
+.home-officer td { font-size: 13px; }
+@media (max-width: 768px) { .home-tiles { grid-template-columns: 1fr 1fr 1fr; gap: 8px; } .home-tile b { font-size: 20px; } .tbl th.num, .tbl td.num { width: auto; } }
