@@ -7,7 +7,6 @@ import Nav from './_components/Nav'
 import BottomNav from './_components/BottomNav'
 import ConnStatus from './_components/ConnStatus'
 import Avatar from './_components/Avatar'
-import { getPendingCount } from '@/lib/records'
 import { getCurrentUser } from '@/lib/auth'
 import { supabaseConfigured } from '@/lib/supabase'
 import { getMe, getTeams, openOverdueCounts, visibleMembers } from '@/lib/team'
@@ -15,7 +14,7 @@ import type { TeamNav } from './_components/Nav'
 
 export const metadata: Metadata = {
   title: 'sironyOS 🤖',
-  description: 'Your Money Robot — one AI HQ for the whole business.',
+  description: 'Team task tracker — credit papers and side tasks, per officer.',
   manifest: '/manifest.webmanifest',
   appleWebApp: { capable: true, title: 'sironyOS', statusBarStyle: 'default' },
 }
@@ -40,7 +39,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const user = supabaseConfigured ? await getCurrentUser() : null
   if (supabaseConfigured && !user) redirect('/login')
   const role = user?.role ?? 'admin'
-  const pending = await getPendingCount()
   const people = user ? await teamNav(user) : []
   return (
     <html lang="en">
@@ -49,7 +47,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {/* Desktop sidebar — hidden on phones (BottomNav takes over ≤768px). */}
           <aside className="side">
             <div className="brand"><span className="logo" aria-hidden="true">🤖</span> sironyOS</div>
-            <Nav pendingCount={pending} role={role} people={people} />
+            <Nav role={role} people={people} />
             {user ? (
               <Link href="/profile" className="me-chip">
                 <Avatar name={user.name} photo={user.photo} size={30} />
@@ -60,7 +58,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <main className="main"><ConnStatus />{children}</main>
         </div>
         {/* Phone bottom bar — hidden on desktop. */}
-        <BottomNav role={role} />
+        <BottomNav role={role} meId={user?.id} />
       </body>
     </html>
   )

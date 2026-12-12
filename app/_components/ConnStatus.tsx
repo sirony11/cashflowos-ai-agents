@@ -26,41 +26,15 @@ export default async function ConnStatus() {
     )
   }
   // 3) Connected, but the query itself fails (usually schema not run yet).
-  const { error } = await supabase.from('records').select('id').limit(1)
+  const { error } = await supabase.from('team_tasks').select('id').limit(1)
   if (error) {
     return (
       <div className="banner">
         ⚠️ Supabase rejected the request: <b>{error.message}</b>. Make sure you used the{' '}
         <code>service_role</code> key (not <code>publishable</code>/<code>anon</code>) and that you ran{' '}
-        <code>supabase/schema.sql</code> in the SQL editor.
-      </div>
-    )
-  }
-  // 4) Everything reads fine, but the private `vault` Storage bucket is missing —
-  //    the Photo/Vault agent needs it. Calm amber warning (the app still works).
-  if (await vaultBucketMissing()) {
-    return (
-      <div className="banner warn">
-        📸 The <code>vault</code> storage bucket isn&apos;t there yet — the Vault tab &amp; photo-filing need it.
-        Create it in Supabase: <b>Storage → New bucket → name it <code>vault</code> → keep it Private</b>.
-        (Running <code>supabase/schema.sql</code> tries to create it automatically; some projects need this one 2-click step.)
+        <code>supabase/users.sql</code> and <code>supabase/team.sql</code> in the SQL editor.
       </div>
     )
   }
   return null
-}
-
-// Best-effort check that the private `vault` bucket exists. Never throws — on any
-// hiccup we stay quiet rather than nag with a false alarm.
-async function vaultBucketMissing(): Promise<boolean> {
-  try {
-    const { data, error } = await supabase.storage.getBucket('vault')
-    if (error) {
-      // "not found" ⇒ genuinely missing; any other error ⇒ don't nag.
-      return /not\s*found|does not exist|no such/i.test(error.message)
-    }
-    return !data
-  } catch {
-    return false
-  }
 }
