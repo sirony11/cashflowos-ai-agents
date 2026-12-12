@@ -8,7 +8,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'SoarHighOS',
     short_name: 'SoarHighOS',
-    description: 'Your Money Robot — one AI HQ for the whole business.',
+    description: 'Team task tracker — credit papers, side tasks and loan drawdowns.',
     start_url: '/',
     scope: '/',
     display: 'standalone',
