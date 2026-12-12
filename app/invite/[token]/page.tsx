@@ -11,7 +11,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
     <div className="login-wrap">
       <div className="login-card">
         <div className="brand" style={{ marginBottom: 8 }}>
-          <span className="logo" aria-hidden="true">🤖</span> sironyOS
+          <img className="logo-img" src="/logo.png" alt="" aria-hidden="true" /> sironyOS
         </div>
         {user ? (
           <>

@@ -26,6 +26,6 @@ export function proxy(req: NextRequest) {
 //   • manifest, icons, _next, favicon — static assets the install/render needs
 export const config = {
   matcher: [
-    '/((?!login|api/login|invite|api/invite|api/telegram|api/cron-daily|manifest\\.webmanifest|manifest\\.json|icons|_next|favicon\\.ico).*)',
+    '/((?!login|api/login|invite|api/invite|api/telegram|api/cron-daily|manifest\\.webmanifest|manifest\\.json|icons|_next|favicon\\.ico|logo\\.png|icon\\.png|apple-icon\\.png).*)',
   ],
 }

@@ -372,3 +372,6 @@ code {
 .dd-opt { font: inherit; font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: var(--r-pill); border: 1px solid var(--line-2); background: var(--card); color: var(--ink-soft); cursor: pointer; }
 .dd-opt.on { background: var(--sage); border-color: var(--sage); color: #FFFDF9; }
 .dd-item.s-na .dd-opt.on { background: var(--ink-soft); border-color: var(--ink-soft); }
+
+/* Rocket logo mark */
+.brand .logo-img { width: 30px; height: 30px; border-radius: var(--r-8); object-fit: cover; flex-shrink: 0; }
