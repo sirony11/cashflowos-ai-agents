@@ -13,10 +13,10 @@ import { getMe, getTeams, openOverdueCounts, visibleMembers } from '@/lib/team'
 import type { TeamNav } from './_components/Nav'
 
 export const metadata: Metadata = {
-  title: 'sironyOS',
+  title: 'SoarHighOS',
   description: 'Team task tracker — credit papers and side tasks, per officer.',
   manifest: '/manifest.webmanifest',
-  appleWebApp: { capable: true, title: 'sironyOS', statusBarStyle: 'default' },
+  appleWebApp: { capable: true, title: 'SoarHighOS', statusBarStyle: 'default' },
 }
 
 // theme-color drives the phone status-bar tint when installed to the home screen.
@@ -46,7 +46,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <div className="app">
           {/* Desktop sidebar — hidden on phones (BottomNav takes over ≤768px). */}
           <aside className="side">
-            <div className="brand"><img className="logo-img" src="/logo.png" alt="" aria-hidden="true" /> sironyOS</div>
+            <div className="brand"><img className="logo-img" src="/logo.png" alt="" aria-hidden="true" /> SoarHighOS</div>
             <Nav role={role} people={people} />
             {user ? (
               <Link href="/profile" className="me-chip">

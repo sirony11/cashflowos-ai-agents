@@ -52,7 +52,7 @@ export default function Login() {
     <div className="login-wrap">
       <form className="login-card" onSubmit={submit}>
         <div className="brand" style={{ marginBottom: 8 }}>
-          <img className="logo-img" src="/logo.png" alt="" aria-hidden="true" /> sironyOS
+          <img className="logo-img" src="/logo.png" alt="" aria-hidden="true" /> SoarHighOS
         </div>
         <h1 className="ph" style={{ fontSize: 18 }}>{setup ? 'Create the Admin account' : 'Sign in'}</h1>
         <p className="cap" style={{ margin: '4px 0 16px' }}>

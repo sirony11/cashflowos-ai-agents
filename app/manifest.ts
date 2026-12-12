@@ -6,8 +6,8 @@ import type { MetadataRoute } from 'next'
 // makes the installed app open full-screen, like a native app.
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'sironyOS',
-    short_name: 'sironyOS',
+    name: 'SoarHighOS',
+    short_name: 'SoarHighOS',
     description: 'Your Money Robot — one AI HQ for the whole business.',
     start_url: '/',
     scope: '/',

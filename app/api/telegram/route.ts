@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
 const HELP_CARD =
-  `🤖 <b>sironyOS</b> — your team task tracker.\n\n` +
+  `🤖 <b>SoarHighOS</b> — your team task tracker.\n\n` +
   `📋 <b>See tasks</b> — "my tasks" · "what's overdue?" · "how is Aisyah doing?" · "status of A-017"\n` +
   `➕ <b>Add</b> — "add new proposal for A-017 due 30 Dec" · "add report submission"\n` +
   `➡️ <b>Update</b> — "A-017 submitted to credit" · "mark the ABC account opening done" · "push A-017 to 5 Jan"\n` +
@@ -96,7 +96,7 @@ async function answer_(chatId: number, text: string, apiKey: string, readOnly: b
   const me = await botMe(user).catch(() => null)
   const recent = await loadTurns(chatId)
   const system =
-    `You are sironyOS, the task-tracker assistant for a bank relationship-management team. ` +
+    `You are SoarHighOS, the task-tracker assistant for a bank relationship-management team. ` +
     `Officers write credit papers (new proposals, annual reviews, memos) and do side tasks (current account openings, report submissions). ` +
     `Today is ${todayMY()} (Malaysia). Resolve relative dates ("Friday", "next week") from this date and pass YYYY-MM-DD.\n` +
     (me ? `The person messaging you is ${me.name} (${me.role}${me.is_lead ? ', team lead' : ''}).\n` : '') +
@@ -134,7 +134,7 @@ async function answer_(chatId: number, text: string, apiKey: string, readOnly: b
     }
     return 'That took too many steps — try asking more simply.'
   } catch (e) {
-    console.error('[sironyOS] bot error:', e)
+    console.error('[SoarHighOS] bot error:', e)
     return 'Sorry, I hit a snag. Check the ANTHROPIC_API_KEY has credit, then try again.'
   }
 }
