@@ -1,5 +1,6 @@
 import 'server-only'
 import { supabase } from '@/lib/supabase'
+import { matchesDue, resolveWindow, weekBounds } from '@/lib/task-filter'
 import type { AppUser } from '@/lib/auth'
 import {
   STAGES, addTask, getMe, getTaskTypes, moveStage, setDue, stageLabel, taskTiming, tasksFor, todayMY, visibleMembers,
@@ -18,12 +19,21 @@ export const TEAM_READ_TOOLS = [
     description:
       'List team task-tracker tasks (credit papers: new proposal / annual review / memo; side tasks: account opening, reports). ' +
       'Use for "what are my tasks", "what is overdue", "how is Aisyah doing", "status of A-017". ' +
-      'person: a name, "me", or "all". Returns client code, type, stage, days open, days in stage, due date, status.',
+      'person: a name, "me", or "all". Returns EXACT counts (count, overdue_count, due_soon_count, by_type) computed by the server — ' +
+      'always quote these numbers, never count the list yourself. For date questions use the filters: ' +
+      '"due this week" → period this_week; "next 7 days" → due_within_days 7; ' +
+      '"due by Friday" → due_by. Past-due tasks are left out of a date window unless include_overdue is true (report overdue_count separately).',
     input_schema: {
       type: 'object' as const,
       properties: {
         person: { type: 'string', description: '"me" (default), "all", or a team member name.' },
         only_overdue: { type: 'boolean', description: 'Only overdue tasks.' },
+        period: { type: 'string', enum: ['today', 'this_week', 'next_week', 'this_month'], description: 'Calendar window (weeks are Monday–Sunday). Prefer this for "this week" / "next week".' },
+        due_within_days: { type: 'number', description: 'Due from today to today+N days, e.g. 7.' },
+        due_from: { type: 'string', description: 'YYYY-MM-DD, inclusive.' },
+        due_by: { type: 'string', description: 'YYYY-MM-DD, inclusive.' },
+        include_overdue: { type: 'boolean', description: 'With a date window, also include tasks already past due.' },
+        type: { type: 'string', description: 'Optional: paper (credit papers only), side (side tasks only), or a type key like annual_review.' },
       },
     },
   },
@@ -96,10 +106,19 @@ export async function runTeamTool(name: string, input: any, me: Me | null, readO
     if (name === 'team_tasks') {
       const who = pick(members, me, input?.person)
       if (typeof who === 'string') return JSON.stringify({ status: 'error', message: who })
-      const tasks = await tasksFor(who.map(m => m.id))
-      const rows = tasks.map(t => ({ t, ...taskTiming(t) }))
-        .filter(x => !input?.only_overdue || x.status === 'overdue')
+      const today = todayMY()
+      const win = resolveWindow(input ?? {}, today)
+      if (win.error) return JSON.stringify({ status: 'error', message: win.error })
+      const typeQ = String(input?.type || '').trim()
+      const kindOf = (k: string) => types.find(y => y.key === k)?.kind
+      const all = (await tasksFor(who.map(m => m.id))).map(t => ({ t, ...taskTiming(t) }))
+      const matched = all
+        .filter(x => !typeQ || (typeQ === 'paper' || typeQ === 'side' ? kindOf(x.t.type) === typeQ : x.t.type === typeQ))
+        .filter(x => matchesDue(x.t.due_date, today, input ?? {}, win))
         .sort((a, b) => a.daysLeft - b.daysLeft)
+      const byType: Record<string, number> = {}
+      for (const x of matched) { const l = types.find(y => y.key === x.t.type)?.label ?? x.t.type; byType[l] = (byType[l] ?? 0) + 1 }
+      const rows = matched
         .slice(0, 40)
         .map(x => ({
           person: who.find(m => m.id === x.t.assignee_id)?.name,
@@ -109,7 +128,17 @@ export async function runTeamTool(name: string, input: any, me: Me | null, readO
           days_open: x.daysOpen, days_in_stage: x.daysInStage,
           due: x.t.due_date, status: x.status, days_left: x.daysLeft,
         }))
-      return JSON.stringify({ status: 'ok', today: todayMY(), count: rows.length, tasks: rows })
+      return JSON.stringify({
+        status: 'ok', today, week_bounds: weekBounds(today),
+        people: who.map(m => m.name),
+        filter: { from: win.from ?? null, to: win.to ?? null, only_overdue: !!input?.only_overdue, include_overdue: !!input?.include_overdue, type: typeQ || null },
+        count: matched.length,
+        overdue_count: all.filter(x => x.status === 'overdue').length,
+        due_soon_count: all.filter(x => x.status === 'due_soon').length,
+        total_open: all.length,
+        by_type: byType,
+        listed: rows.length, tasks: rows,
+      })
     }
 
     if (name === 'team_add_task') {
