@@ -2,7 +2,9 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { getCurrentUser } from '@/lib/auth'
 import Avatar from '@/app/_components/Avatar'
-import { getMe, getTeams, taskTiming, tasksFor, visibleMembers, type Member, type Task } from '@/lib/team'
+import { getMe, getTaskTypes, getTeams, taskTiming, tasksFor, visibleMembers, type Member, type Task } from '@/lib/team'
+import { myNotes } from '@/lib/notes'
+import Dashboard from '@/app/_dash/Dashboard'
 
 // Home = what each role needs first:
 //   • Admin  → one row per team (with its lead): open, coming due, overdue — expand to see officers
@@ -59,11 +61,14 @@ export default async function Home() {
   if (!user) redirect('/login')
   const me = await getMe(user)
 
-  // Officers (and viewers): their own list is the home page.
-  if (me.role !== 'admin' && !me.is_lead) redirect(`/team/${me.id}`)
-
   const members = await visibleMembers(me)
-  const tasks = await tasksFor(members.map(m => m.id))
+  const [all, types, notes] = await Promise.all([tasksFor(members.map(m => m.id), { includeDone: true }), getTaskTypes(), myNotes(me.id)])
+  const tasks = all.filter(t => !t.done_at)
+  const scope = me.role === 'admin' ? 'All teams' : me.is_lead ? 'You and your team' : 'Your tasks'
+  const dash = <Dashboard name={me.name} scope={scope} tasks={all} members={members} types={types} notes={notes} myId={me.id} />
+
+  // Officers (and viewers): just the dashboard of their own tasks.
+  if (me.role !== 'admin' && !me.is_lead) return dash
   const of = (id: number) => count(tasks.filter(t => t.assignee_id === id))
 
   // ---- Team lead: their officers ----
@@ -73,7 +78,8 @@ export default async function Home() {
     const mine = of(me.id)
     return (
       <div>
-        <h1 className="ph">My team</h1>
+        {dash}
+        <h2 className="ph" style={{ marginTop: 28 }}>My team</h2>
         <p className="cap">Your officers&apos; tasks. Coming due = due within {COMING_DAYS} days.</p>
         <Tiles c={sum(rows.map(r => r.c))} />
         <div style={{ overflowX: 'auto' }}>
@@ -107,7 +113,8 @@ export default async function Home() {
 
   return (
     <div>
-      <h1 className="ph">Overview</h1>
+      {dash}
+      <h2 className="ph" style={{ marginTop: 28 }}>Teams overview</h2>
       <p className="cap">All teams, by team lead. Coming due = due within {COMING_DAYS} days. Officers are listed under each team; tap a name to open their tasks.</p>
       <Tiles c={sum(rows.map(r => r.c))} />
       <div style={{ overflowX: 'auto' }}>
