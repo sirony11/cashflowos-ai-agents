@@ -1,9 +1,10 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
+import CliffKick from './CliffKick'
 
 // Break Room: a 5-minute timer plus three tiny games. Everything stays on the
 // device — nothing is saved or shared.
-type Tab = 'punch' | 'dance' | 'breathe'
+type Tab = 'punch' | 'cliff' | 'dance' | 'breathe'
 
 export default function BreakRoom() {
   const [tab, setTab] = useState<Tab>('punch')
@@ -31,11 +32,11 @@ export default function BreakRoom() {
         </div>
       </div>
       <div className="adm-tabs" style={{ margin: "14px 0" }}>
-        {([['punch', '🥊 Punch bag'], ['dance', '💃 Dance beat'], ['breathe', '🫧 Breathe']] as [Tab, string][]).map(([k, l]) => (
+        {([['punch', '🥊 Punch bag'], ['cliff', '🦶 Cliff kick'], ['dance', '💃 Dance beat'], ['breathe', '🫧 Breathe']] as [Tab, string][]).map(([k, l]) => (
           <button key={k} className={`adm-tab${tab === k ? " on" : ""}`} onClick={() => setTab(k)}>{l}</button>
         ))}
       </div>
-      {tab === 'punch' ? <PunchBag /> : tab === 'dance' ? <DanceBeat /> : <Breathe />}
+      {tab === 'punch' ? <PunchBag /> : tab === 'cliff' ? <CliffKick /> : tab === 'dance' ? <DanceBeat /> : <Breathe />}
     </div>
   )
 }

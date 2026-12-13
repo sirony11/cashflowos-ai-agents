@@ -470,3 +470,12 @@ code {
 .glove-cursor, .glove-cursor * { cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'><text x='2' y='40' font-size='40'>🥊</text></svg>") 24 24, pointer; }
 .glove-pop { position: absolute; transform: translate(-50%, -50%) scale(1.6); font-size: 34px; pointer-events: none; animation: glovePunch .3s ease-out forwards; }
 @keyframes glovePunch { 0% { transform: translate(-30%, 10%) scale(1.8) rotate(-20deg); opacity: 1 } 50% { transform: translate(-50%, -50%) scale(1.2) rotate(0) } 100% { transform: translate(-50%, -50%) scale(1); opacity: 0 } }
+/* Cliff kick */
+.ck-stage { position: relative; margin-top: 10px; border-radius: var(--r-13); overflow: hidden; cursor: pointer; user-select: none; touch-action: manipulation; }
+.ck-svg { display: block; width: 100%; height: auto; }
+.ck-hint { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font-weight: 800; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.5); font-size: 14px; pointer-events: none; }
+.ck-power { position: relative; height: 18px; margin-top: 10px; border-radius: var(--r-pill); background: rgba(33,28,22,.08); overflow: hidden; }
+.ck-power div { height: 100%; transition: width .02s linear; }
+.ck-power span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 10.5px; font-weight: 800; letter-spacing: .1em; color: rgba(33,28,22,.6); }
+.ck-end { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 12px 14px; border-radius: var(--r-13); background: #FFF6E5; flex-wrap: wrap; }
+.ck-end p { flex: 1; min-width: 180px; font-weight: 600; }
