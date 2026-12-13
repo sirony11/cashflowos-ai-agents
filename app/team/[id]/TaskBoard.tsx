@@ -1,6 +1,6 @@
 'use client'
 import Link from 'next/link'
-import { useState, useTransition } from 'react'
+import { useEffect, useState, useTransition } from 'react'
 import { addTaskAction, deleteTaskAction, moveStageAction, setChecklistAction, setDueAction, setOcAction } from '../actions'
 
 type Kind = 'paper' | 'side' | 'drawdown'
@@ -29,11 +29,31 @@ const addDays = (iso: string, n: number) => {
 }
 const nice = (iso: string) => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-MY', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' })
 
+type View = 'list' | 'small' | 'large'
+type Sort = 'due' | 'name' | 'type'
+const VIEWS: { k: View; l: string; i: string }[] = [{ k: 'list', l: 'List', i: '☰' }, { k: 'small', l: 'Small tiles', i: '▦' }, { k: 'large', l: 'Large tiles', i: '▢' }]
+const SORTS: { k: Sort; l: string }[] = [{ k: 'due', l: 'Due date' }, { k: 'name', l: 'Client name' }, { k: 'type', l: 'Task type' }]
+// Colour by time to due date: red ≤ 2 days (or overdue), yellow ≤ 5, green > 5, grey when done.
+const urg = (r: Row) => r.done_at ? 'u-done' : r.daysLeft <= 2 ? 'u-red' : r.daysLeft <= 5 ? 'u-yellow' : 'u-green'
+const dueText = (r: Row) => r.done_at ? 'Done' : r.daysLeft < 0 ? `${-r.daysLeft}d overdue` : r.daysLeft === 0 ? 'Due today' : `${r.daysLeft}d left`
+
 export default function TaskBoard(p: { memberId: number; editable: boolean; types: TaskType[]; today: string; rows: Row[]; showingDone: boolean }) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [adding, setAdding] = useState(false)
   const [pending, start] = useTransition()
   const [filter, setFilter] = useState<'all' | Kind>('all')
+  const [q, setQ] = useState('')
+  const [view, setView] = useState<View>('large')
+  const [sort, setSort] = useState<Sort>('due')
+  const [openId, setOpenId] = useState<number | null>(null)
+  // remember each person's preferred view/sort on this device
+  useEffect(() => {
+    const v = localStorage.getItem('tt-view') as View | null, so = localStorage.getItem('tt-sort') as Sort | null
+    if (v && VIEWS.some(x => x.k === v)) setView(v)
+    if (so && SORTS.some(x => x.k === so)) setSort(so)
+  }, [])
+  const pickView = (v: View) => { setView(v); setOpenId(null); localStorage.setItem('tt-view', v) }
+  const pickSort = (v: Sort) => { setSort(v); localStorage.setItem('tt-sort', v) }
 
   const run = (fn: () => Promise<{ ok: boolean; message: string }>, then?: () => void) =>
     start(async () => {
@@ -42,7 +62,13 @@ export default function TaskBoard(p: { memberId: number; editable: boolean; type
     })
 
   const kindOf = (k: string) => p.types.find(t => t.key === k)?.kind
-  const shown = p.rows.filter(r => filter === 'all' || kindOf(r.type) === filter)
+  const needle = q.trim().toLowerCase()
+  const shown = p.rows
+    .filter(r => filter === 'all' || kindOf(r.type) === filter)
+    .filter(r => !needle || [r.client, r.typeLabel, r.stageLabel, r.notes ?? ''].some(x => x.toLowerCase().includes(needle)))
+    .sort((a, b) => sort === 'name' ? a.client.localeCompare(b.client, undefined, { sensitivity: 'base' })
+      : sort === 'type' ? a.typeLabel.localeCompare(b.typeLabel) || a.due_date.localeCompare(b.due_date)
+        : Number(!!a.done_at) - Number(!!b.done_at) || a.due_date.localeCompare(b.due_date))
   const open = p.rows.filter(r => !r.done_at)
 
   return (
@@ -66,10 +92,52 @@ export default function TaskBoard(p: { memberId: number; editable: boolean; type
       {msg ? <div className={`adm-msg ${msg.ok ? 'ok' : 'bad'}`} onClick={() => setMsg(null)}>{msg.text}</div> : null}
       {adding ? <AddForm {...p} key={filter} startKind={filter === 'all' ? undefined : filter} pending={pending} onAdd={(v) => run(() => addTaskAction({ assigneeId: p.memberId, ...v }), () => setAdding(false))} /> : null}
 
-      {shown.length === 0 ? <p className="cap">No tasks here.</p> : null}
-      <div className="tt-list">
-        {shown.map(r => <TaskCard key={r.id} r={r} editable={p.editable} pending={pending} run={run} />)}
+      <div className="tt-toolbar">
+        <input className="tt-search" type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="🔍 Search client, type, stage or notes…" aria-label="Search tasks" />
+        <select className="tt-select" value={sort} onChange={e => pickSort(e.target.value as Sort)} aria-label="Sort by">
+          {SORTS.map(o => <option key={o.k} value={o.k}>Sort: {o.l}</option>)}
+        </select>
+        <div className="tt-views" role="group" aria-label="View">
+          {VIEWS.map(o => <button key={o.k} className={view === o.k ? 'on' : ''} title={o.l} aria-label={o.l} onClick={() => pickView(o.k)}>{o.i}<span>{o.l}</span></button>)}
+        </div>
       </div>
+      <p className="tt-legend"><i className="u-red" /> 2 days or less / overdue <i className="u-yellow" /> 3–5 days <i className="u-green" /> more than 5 days</p>
+
+      {shown.length === 0 ? <p className="cap">{needle ? `Nothing matches “${q}”.` : 'No tasks here.'}</p> : null}
+      {view === 'large' ? (
+        <div className="tt-list tt-large">
+          {shown.map(r => <TaskCard key={r.id} r={r} editable={p.editable} pending={pending} run={run} />)}
+        </div>
+      ) : view === 'small' ? (
+        <div className="tt-small">
+          {shown.map(r => openId === r.id
+            ? <div key={r.id} className="tt-small-open"><button className="tt-close" onClick={() => setOpenId(null)}>✕ Close</button><TaskCard r={r} editable={p.editable} pending={pending} run={run} /></div>
+            : (
+              <button key={r.id} className={`tt-tile ${urg(r)}`} onClick={() => setOpenId(r.id)}>
+                <b>{r.client}</b>
+                <span className="cap">{r.typeLabel}</span>
+                <span className="tt-tile-stage">{r.stageLabel}</span>
+                <span className={`tt-due ${urg(r)}`}>{dueText(r)}</span>
+              </button>
+            ))}
+        </div>
+      ) : (
+        <div className="tt-rows">
+          {shown.map(r => (
+            <div key={r.id}>
+              <button className={`tt-row ${urg(r)}${openId === r.id ? ' open' : ''}`} onClick={() => setOpenId(openId === r.id ? null : r.id)}>
+                <i className={`tt-dot ${urg(r)}`} />
+                <b className="tt-row-client">{r.client}</b>
+                <span className="tt-row-type">{r.typeLabel}</span>
+                <span className="tt-row-stage">{r.stageLabel}</span>
+                <span className="tt-row-date">{nice(r.due_date)}</span>
+                <span className={`tt-due ${urg(r)}`}>{dueText(r)}</span>
+              </button>
+              {openId === r.id ? <div className="tt-row-detail"><TaskCard r={r} editable={p.editable} pending={pending} run={run} /></div> : null}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -124,7 +192,7 @@ function TaskCard({ r, editable, pending, run }: {
   const next = r.stages[idx + 1]
 
   return (
-    <div className={`tt-card s-${r.status}`}>
+    <div className={`tt-card s-${r.status} ${urg(r)}`}>
       <div className="tt-top">
         <div>
           <div className="tt-client">{r.client}</div>
