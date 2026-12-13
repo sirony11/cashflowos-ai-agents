@@ -1,7 +1,8 @@
 import 'server-only'
 import { supabase, supabaseConfigured } from '@/lib/supabase'
 import { sendMessage } from '@/lib/telegram'
-import { checklistSummary, getTaskTypes, getTeams, stageLabel, taskTiming, todayMY, type Member, type Task } from '@/lib/team'
+import { OC_REMIND_DAYS } from '@/lib/oc'
+import { checklistSummary, daysBetween, getTaskTypes, getTeams, stageLabel, taskTiming, todayMY, type Member, type Task } from '@/lib/team'
 
 // The morning team alert (runs from the daily cron, 9am Malaysia):
 //   • each officer with a linked Telegram ID → their overdue + due-within-2-days tasks
@@ -65,6 +66,20 @@ export async function sendTeamDigest(opts: { dryRun?: boolean; today?: string } 
       return `• ${esc(x.t.client)} — ${when} (${x.t.due_date})${todo}`
     })
     send(p.telegram_id, `🏦 <b>Loan drawdown countdown</b>\n${lines.join('\n')}`)
+  }
+
+  // ①c Organisation Committee: daily from ${OC_REMIND_DAYS} days before the OC date → admins + the officer's team lead.
+  const today = opts.today ?? todayMY()
+  const oc = open.filter(x => x.t.oc_date).map(x => ({ ...x, ocLeft: daysBetween(today, x.t.oc_date!) }))
+    .filter(x => x.ocLeft >= 0 && x.ocLeft <= OC_REMIND_DAYS).sort((a, b) => a.ocLeft - b.ocLeft)
+  if (oc.length) {
+    const teamOf = (id: number) => people.find(p => p.id === id)?.team_id ?? null
+    for (const r of people.filter(p => p.telegram_id && p.status === 'active' && (p.role === 'admin' || p.is_lead))) {
+      const mine = oc.filter(x => r.role === 'admin' || (r.team_id != null && teamOf(x.t.assignee_id) === r.team_id))
+      if (!mine.length) continue
+      const lines = mine.map(x => `• <b>${esc(x.t.client)}</b> · ${esc(name(x.t.assignee_id))} — ${typeLabel(x.t.type)}: OC ${x.ocLeft === 0 ? '<b>TODAY</b>' : `in <b>${x.ocLeft} day${x.ocLeft === 1 ? '' : 's'}</b>`} (${x.t.oc_date})`)
+      send(r.telegram_id!, `🏛 <b>Organisation Committee coming up</b>\n${lines.join('\n')}`)
+    }
   }
 
   // ② team leads

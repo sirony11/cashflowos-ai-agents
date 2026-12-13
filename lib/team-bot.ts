@@ -1,4 +1,5 @@
 import 'server-only'
+import { setOcDate } from '@/lib/oc'
 import { supabase } from '@/lib/supabase'
 import { matchesDue, resolveWindow, weekBounds } from '@/lib/task-filter'
 import type { AppUser } from '@/lib/auth'
@@ -64,6 +65,7 @@ export const TEAM_WRITE_TOOLS = [
       `Move a team task to a stage and/or change its due date. Find it by client code (and person if ambiguous). ` +
       `Credit paper stages: ${paperStages}. Side task stages: ${sideStages}. ` +
       `Loan drawdown stages: preparing, done (Drawn down). For drawdown checklist use checklist_item + checklist_state, e.g. "A-017 valuation report received" → valuation/done, "no feasibility study needed for A-017" → feasibility/na. ` +
+      `For Organisation Committee use oc_date (set/change) or remove_oc + oc_reason. ` +
       `Use for "A-017 paper submitted to credit", "mark the ABC account opening done", "push A-017 due date to 2026-12-30".`,
     input_schema: {
       type: 'object' as const,
@@ -71,6 +73,9 @@ export const TEAM_WRITE_TOOLS = [
         client: { type: 'string' },
         person: { type: 'string' },
         stage: { type: 'string', description: 'Stage key.' },
+        oc_date: { type: 'string', description: 'Organisation Committee date YYYY-MM-DD for this task (presented by Edmund/the team lead). Setting it notifies the admin and team lead; they get daily reminders from 5 days before.' },
+        remove_oc: { type: 'boolean', description: 'true = remove the task from its Organisation Committee date (e.g. not ready / not successful for that OC). Notifies the admin and team lead.' },
+        oc_reason: { type: 'string', description: 'Optional short reason when removing the OC date.' },
         checklist_item: { type: 'string', enum: DRAWDOWN_CHECKLIST.map(c => c.key), description: 'Loan drawdown checklist item: ' + DRAWDOWN_CHECKLIST.map(c => `${c.key} (${c.label})`).join(', ') },
         checklist_state: { type: 'string', enum: ['done', 'na', 'pending'], description: 'done = ticked, na = not applicable, pending = undo.' },
         due_date: { type: 'string', description: 'YYYY-MM-DD' },
@@ -130,6 +135,7 @@ export async function runTeamTool(name: string, input: any, me: Me | null, readO
           stage: stageLabel(types, x.t),
           days_open: x.daysOpen, days_in_stage: x.daysInStage,
           due: x.t.due_date, status: x.status, days_left: x.daysLeft,
+          ...(x.t.oc_date ? { organisation_committee: x.t.oc_date } : {}),
           ...(x.t.checklist?.length ? {
             checklist: x.t.checklist.map(c => `${c.label}: ${c.state === 'done' ? 'done' : c.state === 'na' ? 'not applicable' : 'PENDING'}`),
             checklist_outstanding: checklistSummary(x.t.checklist).pending.length,
@@ -168,12 +174,14 @@ export async function runTeamTool(name: string, input: any, me: Me | null, readO
       })
       const out: string[] = []
       if (input?.stage) { const r = await moveStage(me, hits[0].id, String(input.stage)); out.push(r.message); if (!r.ok) return JSON.stringify({ status: 'error', message: r.message }) }
+      if (input?.remove_oc) { const r = await setOcDate(me, hits[0].id, null, input.oc_reason ? String(input.oc_reason) : undefined); out.push(r.message); if (!r.ok) return JSON.stringify({ status: 'error', message: r.message }) }
+      else if (input?.oc_date) { const r = await setOcDate(me, hits[0].id, String(input.oc_date)); out.push(r.message); if (!r.ok) return JSON.stringify({ status: 'error', message: r.message }) }
       if (input?.checklist_item) {
         const r = await setChecklist(me, hits[0].id, String(input.checklist_item), String(input.checklist_state || 'done') as any)
         out.push(r.message); if (!r.ok) return JSON.stringify({ status: 'error', message: r.message })
       }
       if (input?.due_date) { const r = await setDue(me, hits[0].id, String(input.due_date)); out.push(r.message); if (!r.ok) return JSON.stringify({ status: 'error', message: r.message }) }
-      return JSON.stringify({ status: out.length ? 'updated' : 'noop', message: out.join(' ') || 'Nothing to change — give a stage, due date or checklist item.' })
+      return JSON.stringify({ status: out.length ? 'updated' : 'noop', message: out.join(' ') || 'Nothing to change — give a stage, due date, OC date or checklist item.' })
     }
     return JSON.stringify({ status: 'error', message: 'Unknown team tool.' })
   } catch (e: any) {

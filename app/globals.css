@@ -432,3 +432,8 @@ code {
 .sticky-green { background: #D4F2C9; }  .sticky-blue { background: #CFE6FF; }
 @media (max-width: 1100px) { .dash { grid-template-columns: 1fr; } .dash-side { position: static; } }
 @media (max-width: 760px) { .dash-tiles { grid-template-columns: 1fr 1fr; } .dash-row { grid-template-columns: 1fr; } }
+
+/* Organisation Committee date on a task */
+.oc-box { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; padding: 9px 12px; border-radius: var(--r-13); background: rgba(124,111,224,.08); border: 1px solid rgba(124,111,224,.25); font-size: 13.5px; }
+.oc-when.soon b { color: var(--rust); }
+.oc-edit { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }

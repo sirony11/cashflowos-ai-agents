@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { getCurrentUser, logActivity } from '@/lib/auth'
+import { setOcDate } from '@/lib/oc'
 import { addTask, deleteTask, getMe, moveStage, setChecklist, setDue } from '@/lib/team'
 
 type Result = { ok: boolean; message: string }
@@ -35,4 +36,7 @@ export async function deleteTaskAction(taskId: number) {
 
 export async function setChecklistAction(taskId: number, key: string, state: 'pending' | 'done' | 'na') {
   const m = await me(); return after(await setChecklist(m, taskId, key, state), m, 'Updated checklist')
+}
+export async function setOcAction(taskId: number, date: string | null, reason?: string) {
+  const m = await me(); return after(await setOcDate(m, taskId, date, reason), m, date ? 'Set OC date' : 'Removed OC date')
 }

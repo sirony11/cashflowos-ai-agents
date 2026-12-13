@@ -19,6 +19,7 @@ const HELP_CARD =
   `📋 <b>See tasks</b> — "my tasks" · "what's overdue?" · "how is Aisyah doing?" · "status of A-017"\n` +
   `➕ <b>Add</b> — "add new proposal for A-017 due 30 Dec" · "add report submission"\n` +
   `➡️ <b>Update</b> — "A-017 submitted to credit" · "mark the ABC account opening done" · "push A-017 to 5 Jan"\n` +
+  `🏛 <b>Organisation Committee</b> — \"A-017 going to OC on 20 Dec\" · \"remove A-017 from OC, not ready\"\n` +
   `🏦 <b>Loan drawdowns</b> — "add drawdown for A-017 on 15 Jan" · "A-017 solicitor appointed" · "no feasibility study for A-017"\n\n` +
   `Use client <b>codes</b> only — no full names, IC or account numbers.`
 

@@ -16,6 +16,7 @@ export type Task = {
   stage: string; stage_started_at: string; start_date: string; due_date: string
   done_at: string | null; created_at: string
   checklist?: CheckItem[] | null
+  oc_date?: string | null
 }
 export type Me = AppUser & { team_id?: number | null; is_lead?: boolean }
 

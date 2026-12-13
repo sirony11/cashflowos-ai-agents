@@ -1,7 +1,7 @@
 'use client'
 import Link from 'next/link'
 import { useState, useTransition } from 'react'
-import { addTaskAction, deleteTaskAction, moveStageAction, setChecklistAction, setDueAction } from '../actions'
+import { addTaskAction, deleteTaskAction, moveStageAction, setChecklistAction, setDueAction, setOcAction } from '../actions'
 
 type Kind = 'paper' | 'side' | 'drawdown'
 type TaskType = { key: string; label: string; kind: Kind; default_days: number }
@@ -15,6 +15,7 @@ type Row = {
   history: { at: string; to: string; by: string }[]
   kind: Kind
   checklist: CheckItem[] | null
+  oc_date?: string | null
 }
 
 const STATUS_TEXT = (r: Row) =>
@@ -151,6 +152,8 @@ function TaskCard({ r, editable, pending, run }: {
         <span>📅 Due {nice(r.due_date)}</span>
       </div>
 
+      {!r.done_at || r.oc_date ? <OcBox r={r} editable={editable} pending={pending} run={run} /> : null}
+
       {r.checklist?.length ? <Checklist r={r} editable={editable} pending={pending} run={run} /> : null}
 
       {editable ? (
@@ -181,6 +184,42 @@ function TaskCard({ r, editable, pending, run }: {
           {r.history.map((h, i) => <li key={i}><b>{h.at}</b> → {h.to}{h.by ? ` · ${h.by}` : ''}</li>)}
         </ul>
       ) : null}
+    </div>
+  )
+}
+
+function OcBox({ r, editable, pending, run }: {
+  r: Row; editable: boolean; pending: boolean
+  run: (fn: () => Promise<{ ok: boolean; message: string }>, then?: () => void) => void
+}) {
+  const [edit, setEdit] = useState(false)
+  const [d, setD] = useState(r.oc_date ?? '')
+  const today = new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10)
+  const left = r.oc_date ? Math.round((Date.parse(r.oc_date) - Date.parse(today)) / 864e5) : null
+  if (!r.oc_date && !editable) return null
+  return (
+    <div className="oc-box">
+      {r.oc_date ? (
+        <span className={`oc-when${left !== null && left <= 5 ? ' soon' : ''}`}>
+          🏛 Organisation Committee: <b>{nice(r.oc_date)}</b>
+          {left === null ? null : left < 0 ? ` (passed)` : left === 0 ? ' (today)' : ` (${left} day${left === 1 ? '' : 's'})`}
+        </span>
+      ) : <span className="cap" style={{ margin: 0 }}>🏛 Not set for Organisation Committee</span>}
+      {editable ? (edit ? (
+        <span className="oc-edit">
+          <input className="tt-select" type="date" min={today} value={d} onChange={e => setD(e.target.value)} />
+          <button className="btn" disabled={pending || !d} onClick={() => run(() => setOcAction(r.id, d), () => setEdit(false))}>Save &amp; notify</button>
+          <button className="btn ghost" onClick={() => setEdit(false)}>Cancel</button>
+        </span>
+      ) : (
+        <span className="oc-edit">
+          <button className="btn ghost" onClick={() => { setD(r.oc_date ?? ''); setEdit(true) }}>{r.oc_date ? 'Change OC date' : '🏛 Set OC date'}</button>
+          {r.oc_date ? <button className="btn ghost" disabled={pending} onClick={() => {
+            const why = prompt(`Remove ${r.client} from the OC on ${nice(r.oc_date!)}? Your admin and team lead will be told.\n\nReason (optional):`)
+            if (why !== null) run(() => setOcAction(r.id, null, why.trim() || undefined))
+          }}>Remove OC date</button> : null}
+        </span>
+      )) : null}
     </div>
   )
 }
