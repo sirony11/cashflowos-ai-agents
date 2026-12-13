@@ -30,9 +30,9 @@ const sum = (a: Counts[]) => a.reduce((s, c) => ({ open: s.open + c.open, coming
 function Nums({ c }: { c: Counts }) {
   return (
     <>
-      <td className="num">{c.open}</td>
-      <td className="num">{c.coming ? <span className="tt-pill due_soon">{c.coming}</span> : 0}</td>
-      <td className="num">{c.overdue ? <span className="tt-pill overdue">{c.overdue}</span> : 0}</td>
+      <td className="num" data-label="Open">{c.open}</td>
+      <td className="num" data-label="Coming due">{c.coming ? <span className="tt-pill due_soon">{c.coming}</span> : 0}</td>
+      <td className="num" data-label="Overdue">{c.overdue ? <span className="tt-pill overdue">{c.overdue}</span> : 0}</td>
     </>
   )
 }
@@ -83,7 +83,7 @@ export default async function Home() {
         <p className="cap">Your officers&apos; tasks. Coming due = due within {COMING_DAYS} days.</p>
         <Tiles c={sum(rows.map(r => r.c))} />
         <div style={{ overflowX: 'auto' }}>
-          <table className="tbl">
+          <table className="tbl home-tbl">
             <thead><tr><th>Officer</th><th className="num">Open</th><th className="num">Coming due</th><th className="num">Overdue</th></tr></thead>
             <tbody>
               {rows.length === 0 ? <tr><td colSpan={4} className="cap">No officers in your team yet.</td></tr> : rows.map(({ m, c }) => (

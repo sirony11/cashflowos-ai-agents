@@ -529,3 +529,19 @@ code {
   .tt-row { grid-template-columns: 12px 1fr auto; }
   .tt-row-type, .tt-row-stage, .tt-row-date { display: none; }
 }
+
+/* Home team tables on phones: compact cards with labelled counts */
+@media (max-width: 768px) {
+  .tbl.home-tbl tr { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 10px 12px; margin-bottom: 8px; }
+  .tbl.home-tbl td { display: block; padding: 0; background: none; font-size: 14px; }
+  .tbl.home-tbl td::before { content: none; }
+  .tbl.home-tbl td:not(.num) { grid-column: 1 / -1; }
+  .tbl.home-tbl td.num { display: flex; flex-direction: column; align-items: center; gap: 1px; background: var(--paper); border-radius: var(--r-8); padding: 5px 4px; font-weight: 700; font-size: 15px; }
+  .tbl.home-tbl td.num::before { content: attr(data-label); color: var(--ink-soft); font-size: 10.5px; font-weight: 600; }
+  .tbl.home-tbl td.num .tt-pill { padding: 0 8px; font-size: 13px; }
+  .tbl.home-tbl tr.home-team { background: var(--paper-2); border-color: var(--line-2); }
+  .tbl.home-tbl tr.home-team td:nth-child(2) { order: -1; font-size: 15px; }
+  .tbl.home-tbl tr.home-officer { margin-left: 16px; padding: 8px 10px; }
+  .tbl.home-tbl tr.home-officer td:first-child { padding-left: 0; }
+  .tbl.home-tbl .home-person { margin-right: 6px; }
+}
