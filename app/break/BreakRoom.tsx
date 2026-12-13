@@ -61,6 +61,14 @@ function PunchBag() {
   const [shake, setShake] = useState(0)
   const last = useRef(0)
   const [combo, setCombo] = useState(0)
+  // Photo stays in this browser tab only (never uploaded); cleared when you leave.
+  const [photo, setPhoto] = useState<string | null>(null)
+  useEffect(() => () => { if (photo) URL.revokeObjectURL(photo) }, [photo])
+  function pick(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0]; e.target.value = ''
+    if (!f || !f.type.startsWith('image/')) return
+    setPhoto(URL.createObjectURL(f)); setHits(0); setCombo(0)
+  }
 
   function punch(e: React.PointerEvent) {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
@@ -82,21 +90,36 @@ function PunchBag() {
       <label className="cap">What&apos;s stressing you? (stays on your screen only)
         <input className="tt-select" style={{ display: 'block', marginTop: 4 }} maxLength={24} value={label} onChange={e => setLabel(e.target.value)} placeholder="e.g. Credit queries" />
       </label>
-      <div className="bag-zone" onPointerDown={punch}>
+      <div className="punch-photo">
+        <label className="btn ghost" style={{ cursor: 'pointer' }}>
+          📷 {photo ? 'Change photo' : 'Use a photo'}
+          <input type="file" accept="image/*" onChange={pick} style={{ display: 'none' }} />
+        </label>
+        {photo ? <button className="btn ghost" onClick={() => setPhoto(null)}>Remove photo</button> : null}
+        <span className="cap" style={{ margin: 0 }}>The photo never leaves your device — it isn't uploaded or saved, and it's gone when you leave this page.</span>
+      </div>
+      <div className="bag-zone glove-cursor" onPointerDown={punch}>
         <div key={shake} className="bag">
           <div className="bag-rope" />
           <svg viewBox="0 0 200 260" className="bag-svg" aria-label="Punch bag">
             <rect x="30" y="10" width="140" height="240" rx="60" fill="#D9614E" />
             <rect x="30" y="10" width="140" height="240" rx="60" fill="url(#shine)" />
             <defs><linearGradient id="shine" x1="0" x2="1"><stop offset="0" stopColor="#fff" stopOpacity=".25" /><stop offset=".5" stopColor="#fff" stopOpacity="0" /></linearGradient></defs>
-            {dizzy ? <><text x="70" y="105" fontSize="34" textAnchor="middle">💫</text><text x="130" y="105" fontSize="34" textAnchor="middle">💫</text></>
+            {photo ? <>
+              <defs><clipPath id="faceClip"><circle cx="100" cy="118" r="62" /></clipPath></defs>
+              <image href={photo} x="38" y="56" width="124" height="124" preserveAspectRatio="xMidYMid slice" clipPath="url(#faceClip)"
+                style={{ filter: dizzy ? 'grayscale(.6) blur(.6px)' : ouch ? 'saturate(1.4) hue-rotate(-12deg)' : 'none' }} />
+              <circle cx="100" cy="118" r="62" fill="none" stroke="#fff" strokeWidth="4" />
+              {ouch ? <><circle cx="74" cy="140" r="12" fill="#c0392b" opacity=".45" /><circle cx="128" cy="96" r="10" fill="#8e44ad" opacity=".4" /></> : null}
+              {dizzy ? <text x="100" y="70" fontSize="30" textAnchor="middle">💫💫</text> : null}
+            </> : dizzy ? <><text x="70" y="105" fontSize="34" textAnchor="middle">💫</text><text x="130" y="105" fontSize="34" textAnchor="middle">💫</text></>
               : ouch ? <><path d="M58 90 l24 14 M58 104 l24 -14" stroke="#2b1a14" strokeWidth="6" strokeLinecap="round" /><path d="M118 90 l24 14 M118 104 l24 -14" stroke="#2b1a14" strokeWidth="6" strokeLinecap="round" /></>
                 : <><path d="M55 82 l30 10" stroke="#2b1a14" strokeWidth="6" strokeLinecap="round" /><path d="M145 82 l-30 10" stroke="#2b1a14" strokeWidth="6" strokeLinecap="round" /><circle cx="72" cy="104" r="9" fill="#2b1a14" /><circle cx="128" cy="104" r="9" fill="#2b1a14" /></>}
-            {ouch ? <ellipse cx="100" cy="150" rx="22" ry="16" fill="#2b1a14" /> : <path d="M70 158 q30 -22 60 0" stroke="#2b1a14" strokeWidth="6" fill="none" strokeLinecap="round" />}
+            {photo ? null : ouch ? <ellipse cx="100" cy="150" rx="22" ry="16" fill="#2b1a14" /> : <path d="M70 158 q30 -22 60 0" stroke="#2b1a14" strokeWidth="6" fill="none" strokeLinecap="round" />}
             <text x="100" y="215" fontSize="18" fontWeight="700" fill="#fff" textAnchor="middle">{(label || 'STRESS').toUpperCase().slice(0, 14)}</text>
           </svg>
         </div>
-        {pops.map(p => <span key={p.id} className="pow" style={{ left: p.x, top: p.y }}>{p.w}</span>)}
+        {pops.map(p => <span key={p.id}><span className="glove-pop" style={{ left: p.x, top: p.y }}>🥊</span><span className="pow" style={{ left: p.x, top: p.y }}>{p.w}</span></span>)}
       </div>
       <p className="cap" style={{ textAlign: 'center' }}>{hits === 0 ? 'Tap or click the bag. Hard.' : hits < 10 ? 'Keep going…' : hits < 30 ? 'It\'s feeling it 😵' : 'Knocked out! Feel better? 😌'}</p>
       {hits > 0 ? <div style={{ textAlign: 'center' }}><button className="btn ghost" onClick={() => { setHits(0); setCombo(0) }}>New bag</button></div> : null}
