@@ -9,6 +9,7 @@ export default function BottomNav({ role = 'admin', meId }: { role?: string; meI
     { href: '/', label: 'Home', ico: '🏠', active: path === '/' || path === `/team/${meId}` },
     { href: '/team', label: 'Team', ico: '👥', active: path === '/team' },
     ...(role === 'admin' ? [{ href: '/admin', label: 'Admin', ico: '🛡️', active: path === '/admin' }] : []),
+    { href: '/break', label: 'Break', ico: '☕', active: path === '/break' },
     { href: '/profile', label: 'Profile', ico: '👤', active: path === '/profile' },
   ]
   return (
