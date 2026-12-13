@@ -1,6 +1,7 @@
 import 'server-only'
 import { supabase, supabaseConfigured } from '@/lib/supabase'
 import type { AppUser } from '@/lib/auth'
+import { sendMessage } from '@/lib/telegram'
 
 // Team task tracker: who can see/edit whom, task stages, time-in-stage, overdue.
 // Used by the web app (Team pages) AND the Telegram bot, so the rules are identical.
@@ -172,7 +173,13 @@ export async function addTask(me: Me, input: { assigneeId: number; type: string;
   }).select('*').single()
   if (error) return { ok: false, message: error.message }
   await supabase.from('task_events').insert({ task_id: data.id, from_stage: null, to_stage: stage, by_user_id: me.id, by_name: me.name })
-  return { ok: true, message: `Added ${tt.label} for ${input.client.trim()} (${m.name}), due ${due}.`, task: data as Task }
+  // Tell the officer on Telegram when someone else (lead/admin) gives them a task.
+  let told = ''
+  if (m.id !== me.id && m.telegram_id && m.status === 'active') {
+    await sendMessage(m.telegram_id, newTaskText(me.name, tt, data as Task)).catch(() => {})
+    told = ` ${m.name} was told on Telegram.`
+  }
+  return { ok: true, message: `Added ${tt.label} for ${input.client.trim()} (${m.name}), due ${due}.${told}`, task: data as Task }
 }
 
 async function loadEditable(me: Me, taskId: number) {
@@ -234,4 +241,18 @@ export function checklistSummary(list: CheckItem[] | null | undefined) {
   const items = list ?? []
   const pending = items.filter(c => c.state === 'pending')
   return { total: items.length, done: items.filter(c => c.state === 'done').length, na: items.filter(c => c.state === 'na').length, pending }
+}
+
+const escH = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+export function newTaskText(byName: string, tt: TaskType, t: Pick<Task, 'id' | 'client' | 'notes' | 'due_date' | 'assignee_id'>) {
+  const days = daysBetween(todayMY(), t.due_date)
+  const when = new Date(t.due_date + 'T00:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' })
+  return [
+    `📥 <b>New task from ${escH(byName)}</b>`,
+    `<b>${escH(t.client)}</b> — ${escH(tt.label)}`,
+    `${tt.kind === 'drawdown' ? 'Drawdown' : 'Due'} <b>${when}</b> (${days} day${days === 1 ? '' : 's'})`,
+    ...(t.notes ? [`📝 ${escH(t.notes)}`] : []),
+    ...(tt.kind === 'drawdown' ? ['Checklist: solicitor, valuation, feasibility, account opening.'] : []),
+    `Open: https://soarhighos.vercel.app/team/${t.assignee_id}`,
+  ].join('\n')
 }
