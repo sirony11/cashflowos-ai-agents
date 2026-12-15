@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { getCurrentUser, logActivity } from '@/lib/auth'
 import { setOcDate } from '@/lib/oc'
-import { addTask, deleteTask, editTask, getMe, moveStage, setChecklist, setDue } from '@/lib/team'
+import { addChecklistItem, addTask, deleteTask, removeChecklistItem, editTask, getMe, moveStage, setChecklist, setDue } from '@/lib/team'
 
 type Result = { ok: boolean; message: string }
 
@@ -42,4 +42,10 @@ export async function setOcAction(taskId: number, date: string | null, reason?: 
 }
 export async function editTaskAction(taskId: number, input: { client?: string; notes?: string; dueDate?: string }) {
   const m = await me(); return after(await editTask(m, taskId, input), m, 'Edited task')
+}
+export async function addChecklistItemAction(taskId: number, label: string) {
+  const m = await me(); return after(await addChecklistItem(m, taskId, label), m, "Added checklist item")
+}
+export async function removeChecklistItemAction(taskId: number, key: string) {
+  const m = await me(); return after(await removeChecklistItem(m, taskId, key), m, "Removed checklist item")
 }

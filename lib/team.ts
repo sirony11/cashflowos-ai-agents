@@ -281,6 +281,32 @@ export async function setChecklist(me: Me, taskId: number, key: string, state: C
   return { ok: true, message: `${r.task.client}: ${item.label} ${word}.` }
 }
 
+// Anyone who can edit the task may add their own checklist items (keys start with "x_") and remove them again.
+export async function addChecklistItem(me: Me, taskId: number, label: string): Promise<R> {
+  const l = label.trim().replace(/\s+/g, " ")
+  if (!l || l.length > 80) return { ok: false, message: "Give the item a short name (up to 80 characters)." }
+  const r = await loadEditable(me, taskId)
+  if ("error" in r) return { ok: false, message: r.error! }
+  const list = (r.task.checklist ?? []) as CheckItem[]
+  if (!list.length && !r.task.checklist) return { ok: false, message: "Only loan drawdowns have a checklist." }
+  if (list.length >= 30) return { ok: false, message: "That checklist is full (30 items)." }
+  if (list.some(c => c.label.toLowerCase() === l.toLowerCase())) return { ok: false, message: "That item is already on the list." }
+  const next = [...list, { key: "x_" + Date.now().toString(36), label: l, state: "pending" as const }]
+  const { error } = await supabase.from("team_tasks").update({ checklist: next }).eq("id", taskId)
+  if (error) return { ok: false, message: error.message }
+  return { ok: true, message: `${r.task.client}: added "${l}" to the checklist.` }
+}
+export async function removeChecklistItem(me: Me, taskId: number, key: string): Promise<R> {
+  const r = await loadEditable(me, taskId)
+  if ("error" in r) return { ok: false, message: r.error! }
+  const list = (r.task.checklist ?? []) as CheckItem[]
+  const item = list.find(c => c.key === key)
+  if (!item || !key.startsWith("x_")) return { ok: false, message: "Only items you added can be removed." }
+  const { error } = await supabase.from("team_tasks").update({ checklist: list.filter(c => c.key !== key) }).eq("id", taskId)
+  if (error) return { ok: false, message: error.message }
+  return { ok: true, message: `${r.task.client}: removed "${item.label}".` }
+}
+
 export function checklistSummary(list: CheckItem[] | null | undefined) {
   const items = list ?? []
   const pending = items.filter(c => c.state === 'pending')

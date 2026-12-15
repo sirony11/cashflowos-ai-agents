@@ -587,3 +587,6 @@ code {
 .pk-bay.red { border-left-color: #B9B2A6; background: var(--card); }
 .pk-light.red { background: #B9B2A6; box-shadow: none; }
 .pk-status.red { color: var(--ink-soft); }
+
+.dd-add { display: flex; gap: 8px; margin-top: 8px; }
+.dd-add input { flex: 1; min-width: 0; }

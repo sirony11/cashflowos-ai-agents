@@ -1,7 +1,7 @@
 'use client'
 import Link from 'next/link'
 import { useEffect, useState, useTransition } from 'react'
-import { addTaskAction, deleteTaskAction, moveStageAction, setChecklistAction, setDueAction, setOcAction, editTaskAction } from '../actions'
+import { addTaskAction, deleteTaskAction, moveStageAction, setChecklistAction, setDueAction, setOcAction, editTaskAction, addChecklistItemAction, removeChecklistItemAction } from '../actions'
 
 type Kind = 'paper' | 'side' | 'drawdown'
 type TaskType = { key: string; label: string; kind: Kind; default_days: number }
@@ -317,6 +317,7 @@ function Checklist({ r, editable, pending, run }: {
 }) {
   const list = r.checklist ?? []
   const settled = list.filter(c => c.state !== 'pending').length
+  const [newItem, setNewItem] = useState('')
   return (
     <div className="dd-check">
       <div className="dd-check-head">Checklist <span className="cap" style={{ margin: 0 }}>· {settled}/{list.length} settled</span></div>
@@ -329,10 +330,17 @@ function Checklist({ r, editable, pending, run }: {
                 onClick={() => run(() => setChecklistAction(r.id, c.key, c.state === 'done' ? 'pending' : 'done'))}>✓ Done</button>
               <button className={`dd-opt${c.state === 'na' ? ' on' : ''}`} disabled={pending}
                 onClick={() => run(() => setChecklistAction(r.id, c.key, c.state === 'na' ? 'pending' : 'na'))}>N/A</button>
+              {c.key.startsWith('x_') ? <button className="dd-opt" disabled={pending} title="Remove this item" onClick={() => run(() => removeChecklistItemAction(r.id, c.key))}>✕</button> : null}
             </span>
           ) : <span className="cap" style={{ margin: 0 }}>{c.state === 'done' ? 'Done' : c.state === 'na' ? 'Not applicable' : 'Pending'}</span>}
         </div>
       ))}
+      {editable ? (
+        <form className="dd-add" onSubmit={e => { e.preventDefault(); if (newItem.trim()) { run(() => addChecklistItemAction(r.id, newItem)); setNewItem('') } }}>
+          <input value={newItem} maxLength={80} onChange={e => setNewItem(e.target.value)} placeholder="+ Add your own checklist item…" />
+          <button className="btn ghost" disabled={pending || !newItem.trim()}>Add</button>
+        </form>
+      ) : null}
     </div>
   )
 }
