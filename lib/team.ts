@@ -75,9 +75,11 @@ export function stageLabel(types: TaskType[], t: Pick<Task, 'type' | 'stage'>) {
 }
 
 // ---- access rules -------------------------------------------------------------
-// Admin: everyone. Team lead: their own team. Officer: only themselves. Viewer: see own, edit nothing.
+// Admin: everyone. Team lead: their own team + admins. Officer: themselves + their team lead + admins. Viewer: edit nothing.
 export function canSee(me: Me, m: Member) {
   if (me.role === 'admin' || me.id === m.id) return true
+  if (m.role === 'admin') return true                       // everyone can work upward: admins
+  if (me.team_id != null && m.is_lead && m.team_id === me.team_id) return true   // ...and their own team lead
   return !!me.is_lead && me.team_id != null && me.team_id === m.team_id
 }
 export function canEdit(me: Me, m: Member) {
@@ -182,6 +184,22 @@ export async function addTask(me: Me, input: { assigneeId: number; type: string;
   return { ok: true, message: `Added ${tt.label} for ${input.client.trim()} (${m.name}), due ${due}.${told}`, task: data as Task }
 }
 
+const nice = (iso: string) => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' })
+
+// A due date moved → tell the admins, the officer's team lead and the officer (not the person who made the change).
+async function notifyDueMoved(me: Me, m: Member, task: Task, from: string, to: string): Promise<string> {
+  const { data } = await supabase.from('app_users').select('id,name,role,status,telegram_id,team_id,is_lead').eq('status', 'active')
+  const all = (data ?? []) as { id: number; name: string; role: string; telegram_id: string | null; team_id: number | null; is_lead: boolean }[]
+  const to_ = all.filter(p => p.telegram_id && p.id !== me.id &&
+    (p.role === 'admin' || p.id === m.id || (p.is_lead && m.team_id != null && p.team_id === m.team_id)))
+  const d = daysBetween(from, to)
+  const text = [`📅 <b>Due date moved</b>`, `<b>${escH(task.client)}</b> · ${escH(m.name)}`,
+    `${nice(from)} → <b>${nice(to)}</b> (${d > 0 ? '+' : ''}${d} day${Math.abs(d) === 1 ? '' : 's'}, ${d > 0 ? 'pushed back' : 'brought forward'})`,
+    `By ${escH(me.name)}`, `Open: https://soarhighos.vercel.app/team/${m.id}`].join('\n')
+  await Promise.allSettled(to_.map(p => sendMessage(p.telegram_id!, text)))
+  return to_.length ? ` Told ${to_.map(p => p.name).join(', ')} on Telegram.` : ''
+}
+
 async function loadEditable(me: Me, taskId: number) {
   const { data: t } = await supabase.from('team_tasks').select('*').eq('id', taskId).maybeSingle()
   if (!t) return { error: 'Task not found.' as const }
@@ -210,9 +228,34 @@ export async function setDue(me: Me, taskId: number, dueDate: string): Promise<R
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) return { ok: false, message: 'Pick a valid date.' }
   const r = await loadEditable(me, taskId)
   if ('error' in r) return { ok: false, message: r.error! }
+  if (dueDate === r.task.due_date) return { ok: true, message: `${r.task.client}: due date is already ${dueDate}.` }
   const { error } = await supabase.from('team_tasks').update({ due_date: dueDate }).eq('id', taskId)
   if (error) return { ok: false, message: error.message }
-  return { ok: true, message: `${r.task.client}: due date now ${dueDate}.` }
+  await supabase.from('task_events').insert({ task_id: taskId, from_stage: r.task.stage, to_stage: r.task.stage, by_user_id: me.id, by_name: `${me.name} — due ${r.task.due_date} → ${dueDate}` })
+  const told = await notifyDueMoved(me, r.member, r.task, r.task.due_date, dueDate)
+  return { ok: true, message: `${r.task.client}: due date now ${dueDate}.${told}` }
+}
+
+// Edit the client code / notes (and due date, which notifies) of a task.
+export async function editTask(me: Me, taskId: number, input: { client?: string; notes?: string; dueDate?: string }): Promise<R> {
+  const r = await loadEditable(me, taskId)
+  if ('error' in r) return { ok: false, message: r.error! }
+  const patch: Record<string, string | null> = {}
+  if (input.client !== undefined && input.client.trim() !== r.task.client) {
+    const problem = clientProblem(input.client); if (problem) return { ok: false, message: problem }
+    patch.client = input.client.trim()
+  }
+  if (input.notes !== undefined && (input.notes.trim() || null) !== (r.task.notes ?? null)) patch.notes = input.notes.trim() || null
+  const dueMoved = !!input.dueDate && input.dueDate !== r.task.due_date
+  if (dueMoved && !/^\d{4}-\d{2}-\d{2}$/.test(input.dueDate!)) return { ok: false, message: 'Pick a valid date.' }
+  if (!Object.keys(patch).length && !dueMoved) return { ok: true, message: 'Nothing changed.' }
+  if (Object.keys(patch).length) {
+    const { error } = await supabase.from('team_tasks').update(patch).eq('id', taskId)
+    if (error) return { ok: false, message: error.message }
+  }
+  let msg = `${patch.client ?? r.task.client}: updated.`
+  if (dueMoved) { const d = await setDue(me, taskId, input.dueDate!); if (!d.ok) return d; msg += ` ${d.message.replace(/^[^:]*: /, '')}` }
+  return { ok: true, message: msg }
 }
 
 export async function deleteTask(me: Me, taskId: number): Promise<R> {

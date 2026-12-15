@@ -1,7 +1,7 @@
 'use client'
 import Link from 'next/link'
 import { useEffect, useState, useTransition } from 'react'
-import { addTaskAction, deleteTaskAction, moveStageAction, setChecklistAction, setDueAction, setOcAction } from '../actions'
+import { addTaskAction, deleteTaskAction, moveStageAction, setChecklistAction, setDueAction, setOcAction, editTaskAction } from '../actions'
 
 type Kind = 'paper' | 'side' | 'drawdown'
 type TaskType = { key: string; label: string; kind: Kind; default_days: number }
@@ -188,6 +188,9 @@ function TaskCard({ r, editable, pending, run }: {
   const [showHist, setShowHist] = useState(false)
   const [editDue, setEditDue] = useState(false)
   const [due, setDue] = useState(r.due_date)
+  const [editing, setEditing] = useState(false)
+  const [eClient, setEClient] = useState(r.client)
+  const [eNotes, setENotes] = useState(r.notes ?? '')
   const idx = r.stages.findIndex(s => s.key === r.stage)
   const next = r.stages[idx + 1]
 
@@ -240,12 +243,28 @@ function TaskCard({ r, editable, pending, run }: {
               <button className="btn ghost" disabled={pending} onClick={() => run(() => setDueAction(r.id, due), () => setEditDue(false))}>Save date</button>
             </>
           ) : <button className="btn ghost" onClick={() => setEditDue(true)}>Change due date</button>}
+          <button className="btn ghost" onClick={() => setEditing(v => !v)}>✏️ Edit</button>
           <button className="btn ghost" onClick={() => setShowHist(v => !v)}>{showHist ? 'Hide history' : 'History'}</button>
           <button className="btn ghost" disabled={pending} onClick={() => { if (confirm(`Delete the ${r.client} task?`)) run(() => deleteTaskAction(r.id)) }}>🗑</button>
         </div>
       ) : (
         <button className="btn ghost" style={{ marginTop: 10 }} onClick={() => setShowHist(v => !v)}>{showHist ? 'Hide history' : 'History'}</button>
       )}
+
+      {editable && editing ? (
+        <div className="adm-panel" style={{ marginTop: 10 }}>
+          <div className="adm-fields">
+            <label>Client code<input value={eClient} maxLength={40} onChange={e => setEClient(e.target.value)} /></label>
+            <label>Due date<input type="date" value={due} onChange={e => setDue(e.target.value)} /></label>
+            <label style={{ flex: 1 }}>Notes<input value={eNotes} onChange={e => setENotes(e.target.value)} /></label>
+          </div>
+          <div className="btnrow">
+            <button className="btn" disabled={pending} onClick={() => run(() => editTaskAction(r.id, { client: eClient, notes: eNotes, dueDate: due }), () => setEditing(false))}>Save</button>
+            <button className="btn ghost" onClick={() => setEditing(false)}>Cancel</button>
+          </div>
+          <p className="cap" style={{ margin: 0 }}>Changing the due date tells the admin, team lead and officer on Telegram.</p>
+        </div>
+      ) : null}
 
       {showHist ? (
         <ul className="tt-hist">
