@@ -8,6 +8,7 @@ export type TeamNav = { team: string; members: { id: number; name: string; overd
 export function accountTabs(role: string) {
   return [
     ...(role === 'admin' ? [{ href: '/admin', label: 'Admin' }] : []),
+    { href: '/parking', label: '🅿️ Parking' },
     { href: '/break', label: '☕ Break Room' },
     { href: '/profile', label: 'My profile' },
   ]
