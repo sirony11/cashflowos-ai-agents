@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase'
 import { matchesDue, resolveWindow, weekBounds } from '@/lib/task-filter'
 import type { AppUser } from '@/lib/auth'
 import {
-  STAGES, DRAWDOWN_CHECKLIST, addTask, checklistSummary, setChecklist, getMe, getTaskTypes, moveStage, setDue, stageLabel, taskTiming, tasksFor, todayMY, dayName, visibleMembers,
+  STAGES, DRAWDOWN_CHECKLIST, addTask, checklistSummary, setChecklist, addChecklistItem, removeChecklistItem, getMe, getTaskTypes, moveStage, setDue, stageLabel, taskTiming, tasksFor, todayMY, dayName, visibleMembers,
   type Me, type Member,
 } from '@/lib/team'
 
@@ -64,7 +64,7 @@ export const TEAM_WRITE_TOOLS = [
     description:
       `Move a team task to a stage and/or change its due date. Find it by client code (and person if ambiguous). ` +
       `Credit paper stages: ${paperStages}. Side task stages: ${sideStages}. ` +
-      `Loan drawdown stages: preparing, done (Drawn down). For drawdown checklist use checklist_item + checklist_state, e.g. "A-017 valuation report received" → valuation/done, "no feasibility study needed for A-017" → feasibility/na. ` +
+      `Loan drawdown stages: preparing, done (Drawn down). For drawdown checklist use checklist_item + checklist_state (also works for custom items), add_checklist_item to add a new item, remove_checklist_item to remove a custom one, e.g. "A-017 valuation report received" → valuation/done, "no feasibility study needed for A-017" → feasibility/na. ` +
       `For Organisation Committee use oc_date (set/change) or remove_oc + oc_reason. ` +
       `Use for "A-017 paper submitted to credit", "mark the ABC account opening done", "push A-017 due date to 2026-12-30".`,
     input_schema: {
@@ -76,7 +76,9 @@ export const TEAM_WRITE_TOOLS = [
         oc_date: { type: 'string', description: 'Organisation Committee date YYYY-MM-DD for this task (presented by Edmund/the team lead). Setting it notifies the admin and team lead; they get daily reminders from 5 days before.' },
         remove_oc: { type: 'boolean', description: 'true = remove the task from its Organisation Committee date (e.g. not ready / not successful for that OC). Notifies the admin and team lead.' },
         oc_reason: { type: 'string', description: 'Optional short reason when removing the OC date.' },
-        checklist_item: { type: 'string', enum: DRAWDOWN_CHECKLIST.map(c => c.key), description: 'Loan drawdown checklist item: ' + DRAWDOWN_CHECKLIST.map(c => `${c.key} (${c.label})`).join(', ') },
+        checklist_item: { type: 'string', description: 'Loan drawdown checklist item to tick/untick: a standard one (' + DRAWDOWN_CHECKLIST.map(c => `${c.key} (${c.label})`).join(', ') + ') or the words of a custom item someone added.' },
+        add_checklist_item: { type: 'string', description: 'Add a NEW custom item to this drawdown\'s checklist, e.g. "insurance cover note". Anyone who can edit the task may do this.' },
+        remove_checklist_item: { type: 'string', description: 'Remove a custom item that was added earlier (standard items can\'t be removed). Use the item\'s words.' },
         checklist_state: { type: 'string', enum: ['done', 'na', 'pending'], description: 'done = ticked, na = not applicable, pending = undo.' },
         due_date: { type: 'string', description: 'YYYY-MM-DD' },
       },
@@ -182,8 +184,22 @@ export async function runTeamTool(name: string, input: any, me: Me | null, readO
       if (input?.stage) { const r = await moveStage(me, hits[0].id, String(input.stage)); out.push(r.message); if (!r.ok) return JSON.stringify({ status: 'error', message: r.message }) }
       if (input?.remove_oc) { const r = await setOcDate(me, hits[0].id, null, input.oc_reason ? String(input.oc_reason) : undefined); out.push(r.message); if (!r.ok) return JSON.stringify({ status: 'error', message: r.message }) }
       else if (input?.oc_date) { const r = await setOcDate(me, hits[0].id, String(input.oc_date)); out.push(r.message); if (!r.ok) return JSON.stringify({ status: 'error', message: r.message }) }
+      const findItem = (q: string) => {
+        const list = hits[0].checklist ?? []; const w = q.trim().toLowerCase()
+        return list.find(c => c.key === w || c.label.toLowerCase() === w) ?? list.filter(c => c.label.toLowerCase().includes(w) || w.includes(c.label.toLowerCase()))[0]
+      }
+      if (input?.add_checklist_item) {
+        const r = await addChecklistItem(me, hits[0].id, String(input.add_checklist_item))
+        out.push(r.message); if (!r.ok) return JSON.stringify({ status: 'error', message: r.message })
+      }
+      if (input?.remove_checklist_item) {
+        const it = findItem(String(input.remove_checklist_item))
+        const r = it ? await removeChecklistItem(me, hits[0].id, it.key) : { ok: false, message: `No checklist item like "${input.remove_checklist_item}" on ${hits[0].client}.` }
+        out.push(r.message); if (!r.ok) return JSON.stringify({ status: 'error', message: r.message })
+      }
       if (input?.checklist_item) {
-        const r = await setChecklist(me, hits[0].id, String(input.checklist_item), String(input.checklist_state || 'done') as any)
+        const it = findItem(String(input.checklist_item))
+        const r = it ? await setChecklist(me, hits[0].id, it.key, String(input.checklist_state || 'done') as any) : { ok: false, message: `No checklist item like "${input.checklist_item}" on ${hits[0].client}.` }
         out.push(r.message); if (!r.ok) return JSON.stringify({ status: 'error', message: r.message })
       }
       if (input?.due_date) { const r = await setDue(me, hits[0].id, String(input.due_date)); out.push(r.message); if (!r.ok) return JSON.stringify({ status: 'error', message: r.message }) }
