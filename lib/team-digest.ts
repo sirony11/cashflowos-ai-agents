@@ -2,7 +2,7 @@ import 'server-only'
 import { supabase, supabaseConfigured } from '@/lib/supabase'
 import { sendMessage } from '@/lib/telegram'
 import { OC_REMIND_DAYS } from '@/lib/oc'
-import { checklistSummary, daysBetween, getTaskTypes, getTeams, stageLabel, taskTiming, todayMY, type Member, type Task } from '@/lib/team'
+import { checklistSummary, daysBetween, dayName, getTaskTypes, getTeams, stageLabel, taskTiming, todayMY, type Member, type Task } from '@/lib/team'
 
 // The morning team alert (runs from the daily cron, 9am Malaysia):
 //   • each officer with a linked Telegram ID → their overdue + due-within-2-days tasks
@@ -63,7 +63,7 @@ export async function sendTeamDigest(opts: { dryRun?: boolean; today?: string } 
         : `<b>${x.daysLeft} day${x.daysLeft === 1 ? '' : 's'}</b> to drawdown`
       const ck = checklistSummary(x.t.checklist)
       const todo = ck.pending.length ? `\n   Outstanding: ${ck.pending.map(c => esc(c.label)).join(', ')}` : (ck.total ? '\n   ✅ Checklist complete' : '')
-      return `• ${esc(x.t.client)} — ${when} (${x.t.due_date})${todo}`
+      return `• ${esc(x.t.client)} — ${when} (${dayName(x.t.due_date)})${todo}`
     })
     send(p.telegram_id, `🏦 <b>Loan drawdown countdown</b>\n${lines.join('\n')}`)
   }

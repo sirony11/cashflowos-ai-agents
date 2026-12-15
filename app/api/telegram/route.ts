@@ -4,7 +4,7 @@ import { sendMessage, answerCallbackQuery } from '@/lib/telegram'
 import { loadTurns, appendTurn } from '@/lib/bot-memory'
 import { telegramRole, type AppUser } from '@/lib/auth'
 import { TEAM_READ_TOOLS, TEAM_WRITE_TOOLS, TEAM_TOOL_NAMES, runTeamTool, botMe } from '@/lib/team-bot'
-import { todayMY } from '@/lib/team'
+import { dayName, todayMY } from '@/lib/team'
 
 // 🔒 The Telegram webhook — team task tracker only.
 // Fails CLOSED: wrong secret header → 401; unknown Telegram user → "not authorized".
@@ -99,7 +99,7 @@ async function answer_(chatId: number, text: string, apiKey: string, readOnly: b
   const system =
     `You are SoarHighOS, the task-tracker assistant for a bank relationship-management team. ` +
     `Officers write credit papers (new proposals, annual reviews, memos) and do side tasks (current account openings, report submissions). ` +
-    `Today is ${todayMY()} (Malaysia). Resolve relative dates ("Friday", "next week") from this date and pass YYYY-MM-DD.\n` +
+    `Today is ${dayName(todayMY())} (${todayMY()}, Malaysia). NEVER work out a weekday yourself: only quote day names given in tool results (due_day etc.), and write dates as e.g. "Tue 05 Jan". Resolve relative dates ("Friday", "next week") from this date and pass YYYY-MM-DD.\n` +
     (me ? `The person messaging you is ${me.name} (${me.role}${me.is_lead ? ', team lead' : ''}).\n` : '') +
     (readOnly ? `This user is VIEW-ONLY: you have only the read tool. If they ask to change anything, say an admin or their lead must do it.\n` : '') +
     `Use the team_* tools for everything; never guess a task, date or number — base answers on tool results. ` +

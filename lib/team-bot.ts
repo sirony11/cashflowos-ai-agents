@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase'
 import { matchesDue, resolveWindow, weekBounds } from '@/lib/task-filter'
 import type { AppUser } from '@/lib/auth'
 import {
-  STAGES, DRAWDOWN_CHECKLIST, addTask, checklistSummary, setChecklist, getMe, getTaskTypes, moveStage, setDue, stageLabel, taskTiming, tasksFor, todayMY, visibleMembers,
+  STAGES, DRAWDOWN_CHECKLIST, addTask, checklistSummary, setChecklist, getMe, getTaskTypes, moveStage, setDue, stageLabel, taskTiming, tasksFor, todayMY, dayName, visibleMembers,
   type Me, type Member,
 } from '@/lib/team'
 
@@ -134,15 +134,15 @@ export async function runTeamTool(name: string, input: any, me: Me | null, readO
           type: types.find(y => y.key === x.t.type)?.label,
           stage: stageLabel(types, x.t),
           days_open: x.daysOpen, days_in_stage: x.daysInStage,
-          due: x.t.due_date, status: x.status, days_left: x.daysLeft,
-          ...(x.t.oc_date ? { organisation_committee: x.t.oc_date } : {}),
+          due: x.t.due_date, due_day: dayName(x.t.due_date), status: x.status, days_left: x.daysLeft,
+          ...(x.t.oc_date ? { organisation_committee: x.t.oc_date, organisation_committee_day: dayName(x.t.oc_date) } : {}),
           ...(x.t.checklist?.length ? {
             checklist: x.t.checklist.map(c => `${c.label}: ${c.state === 'done' ? 'done' : c.state === 'na' ? 'not applicable' : 'PENDING'}`),
             checklist_outstanding: checklistSummary(x.t.checklist).pending.length,
           } : {}),
         }))
       return JSON.stringify({
-        status: 'ok', today, week_bounds: weekBounds(today),
+        status: 'ok', today, today_day: dayName(today), week_bounds: weekBounds(today),
         people: who.map(m => m.name),
         filter: { from: win.from ?? null, to: win.to ?? null, only_overdue: !!input?.only_overdue, include_overdue: !!input?.include_overdue, type: typeQ || null },
         count: matched.length,

@@ -54,6 +54,7 @@ export const todayMY = () => new Date(Date.now() + 8 * 36e5).toISOString().slice
 export const addDays = (iso: string, n: number) => {
   const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10)
 }
+export const dayName = (iso: string) => new Date(iso.slice(0, 10) + 'T00:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' })
 export const daysBetween = (fromIso: string, toIso: string) =>
   Math.round((new Date(toIso.slice(0, 10) + 'T00:00:00Z').getTime() - new Date(fromIso.slice(0, 10) + 'T00:00:00Z').getTime()) / 864e5)
 const myDate = (ts: string) => new Date(new Date(ts).getTime() + 8 * 36e5).toISOString().slice(0, 10)
@@ -181,7 +182,7 @@ export async function addTask(me: Me, input: { assigneeId: number; type: string;
     await sendMessage(m.telegram_id, newTaskText(me.name, tt, data as Task)).catch(() => {})
     told = ` ${m.name} was told on Telegram.`
   }
-  return { ok: true, message: `Added ${tt.label} for ${input.client.trim()} (${m.name}), due ${due}.${told}`, task: data as Task }
+  return { ok: true, message: `Added ${tt.label} for ${input.client.trim()} (${m.name}), due ${dayName(due)}.${told}`, task: data as Task }
 }
 
 const nice = (iso: string) => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' })
@@ -233,7 +234,7 @@ export async function setDue(me: Me, taskId: number, dueDate: string): Promise<R
   if (error) return { ok: false, message: error.message }
   await supabase.from('task_events').insert({ task_id: taskId, from_stage: r.task.stage, to_stage: r.task.stage, by_user_id: me.id, by_name: `${me.name} — due ${r.task.due_date} → ${dueDate}` })
   const told = await notifyDueMoved(me, r.member, r.task, r.task.due_date, dueDate)
-  return { ok: true, message: `${r.task.client}: due date now ${dueDate}.${told}` }
+  return { ok: true, message: `${r.task.client}: due date now ${dayName(dueDate)}.${told}` }
 }
 
 // Edit the client code / notes (and due date, which notifies) of a task.
