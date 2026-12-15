@@ -582,3 +582,8 @@ code {
 .pk-bay.grey { border-left-color: #B9B2A6; opacity: .85; }
 .pk-status.grey { color: var(--ink-soft); }
 .pk-manage li select { flex: 1; max-width: 240px; }
+
+/* red light retired: a bay that is not freed is shown neutrally (owner/admin only) */
+.pk-bay.red { border-left-color: #B9B2A6; background: var(--card); }
+.pk-light.red { background: #B9B2A6; box-shadow: none; }
+.pk-status.red { color: var(--ink-soft); }

@@ -58,6 +58,7 @@ export default function ParkingBoard(p: {
     const rank = (x: Bay) => (x.owner_id === p.me.id ? 0 : light(x, day) === 'green' ? 1 : light(x, day) === 'orange' ? 2 : light(x, day) === 'red' ? 3 : 4)
     return rank(a) - rank(b) || a.label.localeCompare(b.label, undefined, { numeric: true })
   })
+  const visible = bays.filter(b => light(b, day) !== 'red' || b.owner_id === p.me.id || isAdmin)
   const tally = { green: 0, orange: 0, red: 0, grey: 0 }
   for (const b of p.bays) tally[light(b, day)]++
 
@@ -65,7 +66,7 @@ export default function ParkingBoard(p: {
     <div className="pk">
       <h1 className="ph">🅿️ Reserved parking</h1>
       <p className="cap">A bay is free ONLY on the dates its owner frees. Owners: tap a date, then "free it". Everyone else can book that bay for that date only. One booking per bay, one bay per person per day.</p>
-      <p className="tt-legend"><i className="pk-light green" /> Available <i className="pk-light orange" /> Booked <i className="pk-light red" /> Owner using it</p>
+      <p className="tt-legend"><i className="pk-light green" /> Available <i className="pk-light orange" /> Booked</p>
       {msg ? <div className={`adm-msg ${msg.ok ? 'ok' : 'bad'}`} onClick={() => setMsg(null)}>{msg.text}</div> : null}
 
       <div className="pk-grid">
@@ -102,7 +103,6 @@ export default function ParkingBoard(p: {
           <p className="pk-tally">
             <span><i className="pk-light green" /> {tally.green} available</span>
             <span><i className="pk-light orange" /> {tally.orange} booked</span>
-            <span><i className="pk-light red" /> {tally.red} in use</span>
             {tally.grey ? <span><i className="pk-light grey" /> {tally.grey} no owner</span> : null}
           </p>
           {myBookingToday ? <p className="pk-mine">✅ You have <b>{p.bays.find(b => b.id === myBookingToday.bay_id)?.label}</b> on this day.</p> : null}
@@ -122,8 +122,9 @@ export default function ParkingBoard(p: {
           ) : null}
 
           {p.bays.length === 0 ? <p className="cap">No parking bays have been set up yet.{isAdmin ? ' Add them below.' : ' Ask your admin to add them.'}</p> : null}
+          {p.bays.length > 0 && tally.green + tally.orange === 0 ? <p className="cap">No bays are free on this date yet.</p> : null}
           <div className="pk-bays">
-            {bays.map(b => {
+            {visible.map(b => {
               const l = light(b, day), bk = bkMap.get(`${b.id}|${day}`)
               const mine = b.owner_id === p.me.id
               return (
@@ -133,7 +134,7 @@ export default function ParkingBoard(p: {
                     <b>{b.label}{mine ? ' · yours' : ''}</b>
                     <span className="cap" style={{ margin: 0 }}>Owner: {b.owner_name ?? 'not assigned'}</span>
                     <span className={`pk-status ${l}`}>
-                      {l === 'green' ? 'Available' : l === 'orange' ? <>Booked by <b>{bk?.booker_name}</b></> : l === 'grey' ? (isAdmin ? 'No owner yet — assign one below' : 'No owner assigned yet') : `${b.owner_name} is using it`}
+                      {l === 'green' ? 'Available' : l === 'orange' ? <>Booked by <b>{bk?.booker_name}</b></> : l === 'grey' ? (isAdmin ? 'No owner yet — assign one below' : 'No owner assigned yet') : (mine ? 'Not freed — keeping it for you' : `Not freed by ${b.owner_name}`)}
                     </span>
                   </div>
                   <div className="pk-act">
