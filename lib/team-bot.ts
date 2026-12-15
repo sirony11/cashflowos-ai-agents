@@ -99,7 +99,13 @@ function pick(members: Member[], me: Me, person?: string): Member[] | string {
   const q = (person || 'me').trim().toLowerCase()
   if (q === 'me' || q === 'my' || q === 'mine') return members.filter(m => m.id === me.id)
   if (q === 'all' || q === 'team' || q === 'everyone') return members
-  const hits = members.filter(m => m.name.toLowerCase().includes(q))
+  // Forgiving match: any case, extra/missing name parts ("Edmund", "Edmund Tay", "Edmund Tay Kim Joo" all find Edmund).
+  const toks = (x: string) => x.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(Boolean)
+  const qt = toks(q)
+  const hits = members.filter(m => {
+    const nt = toks(m.name)
+    return m.name.toLowerCase().includes(q) || (qt.length > 0 && (qt.every(t => nt.includes(t)) || nt.every(t => qt.includes(t))))
+  })
   if (hits.length === 0) return `No one called "${person}" that you can see.`
   return hits
 }
