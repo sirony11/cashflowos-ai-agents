@@ -7,7 +7,7 @@ import { addDays, todayMY, type Me } from '@/lib/team'
 // anyone else can then book that bay for that date. One booking per bay per day,
 // and one bay per person per day. Traffic light for a bay on a date:
 //   🔴 owner using it (not freed) · 🟢 freed, available · 🟠 freed and booked.
-// An owner-less bay (owner removed) counts as always available.
+// A bay with no owner can't be booked until an admin assigns one.
 export type Bay = { id: number; label: string; owner_id: number | null; owner_name: string | null }
 export type Release = { bay_id: number; day: string }
 export type Booking = { bay_id: number; day: string; booked_by: number; booker_name: string }
@@ -91,11 +91,10 @@ export async function bookBay(me: Me, bayId: number, day: string): Promise<R> {
   if (!DAY.test(day) || day < todayMY()) return { ok: false, message: 'Pick today or a later date.' }
   const bay = await loadBay(bayId)
   if (!bay) return { ok: false, message: 'Bay not found.' }
+  if (bay.owner_id == null) return { ok: false, message: `${bay.label} has no owner yet, so it can\'t be booked.` }
   if (bay.owner_id === me.id) return { ok: false, message: 'That\'s your own bay — just leave it un-freed.' }
-  if (bay.owner_id != null) {
-    const { data: rel } = await supabase.from('parking_releases').select('id').eq('bay_id', bayId).eq('day', day).maybeSingle()
-    if (!rel) return { ok: false, message: `${bay.label}'s owner is using it on ${nice(day)}.` }
-  }
+  const { data: rel } = await supabase.from('parking_releases').select('id').eq('bay_id', bayId).eq('day', day).maybeSingle()
+  if (!rel) return { ok: false, message: `${bay.label}'s owner is using it on ${nice(day)}.` }
   const { data: mine } = await supabase.from('parking_bookings').select('bay_id').eq('booked_by', me.id).eq('day', day).maybeSingle()
   if (mine) {
     const b = await loadBay(mine.bay_id)
@@ -127,6 +126,7 @@ export async function cancelBooking(me: Me, bayId: number, day: string): Promise
 
 export async function addBay(me: Me, label: string, ownerId: number | null): Promise<R> {
   if (me.role !== 'admin') return { ok: false, message: 'Admins only.' }
+  if (!ownerId) return { ok: false, message: 'Choose who owns this bay.' }
   const l = label.trim()
   if (!l || l.length > 20) return { ok: false, message: 'Give the bay a short label (up to 20 characters).' }
   const { error } = await supabase.from('parking_bays').insert({ label: l, owner_id: ownerId })

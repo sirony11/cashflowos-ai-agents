@@ -1,12 +1,12 @@
 'use client'
 import { useState, useTransition } from 'react'
-import { addBayAction, bookAction, cancelBookingAction, releaseAction, removeBayAction, unreleaseAction } from './actions'
+import { addBayAction, bookAction, cancelBookingAction, releaseAction, removeBayAction, setBayOwnerAction, unreleaseAction } from './actions'
 
 type Bay = { id: number; label: string; owner_id: number | null; owner_name: string | null }
 type Rel = { bay_id: number; day: string }
 type Bk = { bay_id: number; day: string; booked_by: number; booker_name: string }
 type U = { id: number; name: string }
-type Light = 'green' | 'orange' | 'red'
+type Light = 'green' | 'orange' | 'red' | 'grey'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const addDays = (iso: string, n: number) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
@@ -33,8 +33,9 @@ export default function ParkingBoard(p: {
 
   const relSet = new Set(p.releases.map(r => `${r.bay_id}|${r.day}`))
   const bkMap = new Map(p.bookings.map(b => [`${b.bay_id}|${b.day}`, b]))
+  // A bay is only free on a date its OWNER has freed. No owner assigned = grey (can't be booked).
   const light = (b: Bay, d: string): Light =>
-    bkMap.has(`${b.id}|${d}`) ? 'orange' : (b.owner_id == null || relSet.has(`${b.id}|${d}`)) ? 'green' : 'red'
+    b.owner_id == null ? 'grey' : bkMap.has(`${b.id}|${d}`) ? 'orange' : relSet.has(`${b.id}|${d}`) ? 'green' : 'red'
 
   const [y, mo] = ym.split('-').map(Number)
   const lead = (new Date(Date.UTC(y, mo - 1, 1)).getUTCDay() + 6) % 7
@@ -47,22 +48,23 @@ export default function ParkingBoard(p: {
     return { g, o }
   }
 
+  const short = (iso: string) => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', timeZone: 'UTC' })
   const past = day < p.today
   const dow = (new Date(day + 'T00:00:00Z').getUTCDay() + 6) % 7
   const weekDays = [0, 1, 2, 3, 4].map(i => addDays(day, i - dow)).filter(d => d >= p.today)
   const myBays = p.bays.filter(b => b.owner_id === p.me.id)
   const myBookingToday = p.bookings.find(b => b.day === day && b.booked_by === p.me.id)
   const bays = [...p.bays].sort((a, b) => {
-    const rank = (x: Bay) => (x.owner_id === p.me.id ? 0 : light(x, day) === 'green' ? 1 : light(x, day) === 'orange' ? 2 : 3)
+    const rank = (x: Bay) => (x.owner_id === p.me.id ? 0 : light(x, day) === 'green' ? 1 : light(x, day) === 'orange' ? 2 : light(x, day) === 'red' ? 3 : 4)
     return rank(a) - rank(b) || a.label.localeCompare(b.label, undefined, { numeric: true })
   })
-  const tally = { green: 0, orange: 0, red: 0 }
+  const tally = { green: 0, orange: 0, red: 0, grey: 0 }
   for (const b of p.bays) tally[light(b, day)]++
 
   return (
     <div className="pk">
       <h1 className="ph">🅿️ Reserved parking</h1>
-      <p className="cap">Bay owners tap the date they&apos;re not coming in. Everyone else can then book that bay. One booking per bay, one bay per person per day.</p>
+      <p className="cap">A bay is free ONLY on the dates its owner frees. Owners: tap a date, then "free it". Everyone else can book that bay for that date only. One booking per bay, one bay per person per day.</p>
       <p className="tt-legend"><i className="pk-light green" /> Available <i className="pk-light orange" /> Booked <i className="pk-light red" /> Owner using it</p>
       {msg ? <div className={`adm-msg ${msg.ok ? 'ok' : 'bad'}`} onClick={() => setMsg(null)}>{msg.text}</div> : null}
 
@@ -101,6 +103,7 @@ export default function ParkingBoard(p: {
             <span><i className="pk-light green" /> {tally.green} available</span>
             <span><i className="pk-light orange" /> {tally.orange} booked</span>
             <span><i className="pk-light red" /> {tally.red} in use</span>
+            {tally.grey ? <span><i className="pk-light grey" /> {tally.grey} no owner</span> : null}
           </p>
           {myBookingToday ? <p className="pk-mine">✅ You have <b>{p.bays.find(b => b.id === myBookingToday.bay_id)?.label}</b> on this day.</p> : null}
 
@@ -128,9 +131,9 @@ export default function ParkingBoard(p: {
                   <i className={`pk-light ${l} lg`} aria-hidden />
                   <div className="pk-info">
                     <b>{b.label}{mine ? ' · yours' : ''}</b>
-                    <span className="cap" style={{ margin: 0 }}>Owner: {b.owner_name ?? 'none (open to all)'}</span>
+                    <span className="cap" style={{ margin: 0 }}>Owner: {b.owner_name ?? 'not assigned'}</span>
                     <span className={`pk-status ${l}`}>
-                      {l === 'green' ? 'Available' : l === 'orange' ? <>Booked by <b>{bk?.booker_name}</b></> : `${b.owner_name ?? 'Owner'} is using it`}
+                      {l === 'green' ? 'Available' : l === 'orange' ? <>Booked by <b>{bk?.booker_name}</b></> : l === 'grey' ? (isAdmin ? 'No owner yet — assign one below' : 'No owner assigned yet') : `${b.owner_name} is using it`}
                     </span>
                   </div>
                   <div className="pk-act">
@@ -138,7 +141,7 @@ export default function ParkingBoard(p: {
                       l === 'green' && !mine ? <button className="btn" disabled={pending || !!myBookingToday} title={myBookingToday ? 'You already have a bay this day' : ''}
                         onClick={() => run(() => bookAction(b.id, day))}>Book</button>
                       : l === 'green' && mine && b.owner_id != null ? <button className="btn ghost" disabled={pending} onClick={() => run(() => unreleaseAction(b.id, day))}>Take it back</button>
-                      : l === 'red' && (mine || isAdmin) ? <button className="btn ghost" disabled={pending} onClick={() => run(() => releaseAction(b.id, [day]))}>{mine ? 'I\'m not coming — free it' : 'Free it'}</button>
+                      : l === 'red' && (mine || isAdmin) ? <button className="btn ghost" disabled={pending} onClick={() => run(() => releaseAction(b.id, [day]))}>{mine ? `I\'m not coming ${short(day)} — free it` : `Free it for ${short(day)}`}</button>
                       : l === 'orange' && bk && (bk.booked_by === p.me.id || isAdmin) ? <button className="btn ghost" disabled={pending} onClick={() => { if (confirm('Cancel this booking?')) run(() => cancelBookingAction(b.id, day)) }}>Cancel booking</button>
                       : null
                     ) : null}
@@ -155,19 +158,23 @@ export default function ParkingBoard(p: {
       {isAdmin ? (
         <section className="dash-card" style={{ marginTop: 18 }}>
           <div className="dash-head"><h2>Manage bays (admin)</h2></div>
-          <form className="adm-fields" onSubmit={e => { e.preventDefault(); run(() => addBayAction(newLabel, newOwner ? Number(newOwner) : null), () => { setNewLabel(''); setNewOwner('') }) }}>
+          <form className="adm-fields" onSubmit={e => { e.preventDefault(); run(() => addBayAction(newLabel, Number(newOwner)), () => { setNewLabel(''); setNewOwner('') }) }}>
             <label>Bay label<input value={newLabel} maxLength={20} onChange={e => setNewLabel(e.target.value)} placeholder="e.g. B2-045" /></label>
             <label>Owner
               <select value={newOwner} onChange={e => setNewOwner(e.target.value)}>
-                <option value="">None — open to everyone</option>
+                <option value="" disabled>Choose the owner…</option>
                 {p.users.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
               </select>
             </label>
-            <button className="btn" disabled={pending || !newLabel.trim()}>Add bay</button>
+            <button className="btn" disabled={pending || !newLabel.trim() || !newOwner}>Add bay</button>
           </form>
           <ul className="pk-manage">
             {p.bays.map(b => (
-              <li key={b.id}><b>{b.label}</b><span className="cap" style={{ margin: 0 }}>{b.owner_name ?? 'no owner'}</span>
+              <li key={b.id}><b>{b.label}</b><select className="tt-select" value={b.owner_id ?? ''} disabled={pending} aria-label={`Owner of ${b.label}`}
+                  onChange={e => run(() => setBayOwnerAction(b.id, e.target.value ? Number(e.target.value) : null))}>
+                  <option value="">— choose owner —</option>
+                  {p.users.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
+                </select>
                 <button className="btn ghost" disabled={pending} onClick={() => { if (confirm(`Remove bay ${b.label}? Its bookings are deleted too.`)) run(() => removeBayAction(b.id)) }}>Remove</button></li>
             ))}
           </ul>

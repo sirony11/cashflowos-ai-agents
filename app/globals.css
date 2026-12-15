@@ -577,3 +577,8 @@ code {
 .pk-manage { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .pk-manage li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-8); }
 .pk-manage li b { min-width: 90px; } .pk-manage li .btn { margin-left: auto; }
+
+.pk-light.grey { background: #B9B2A6; box-shadow: 0 0 0 2px rgba(185,178,166,.25); }
+.pk-bay.grey { border-left-color: #B9B2A6; opacity: .85; }
+.pk-status.grey { color: var(--ink-soft); }
+.pk-manage li select { flex: 1; max-width: 240px; }
