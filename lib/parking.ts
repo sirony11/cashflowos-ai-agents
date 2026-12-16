@@ -125,7 +125,7 @@ export async function cancelBooking(me: Me, bayId: number, day: string): Promise
 }
 
 export async function addBay(me: Me, label: string, ownerId: number | null): Promise<R> {
-  if (me.role !== 'admin') return { ok: false, message: 'Admins only.' }
+  if (me.role === 'viewer') return { ok: false, message: 'Viewers can\'t manage bays.' }
   if (!ownerId) return { ok: false, message: 'Choose who owns this bay.' }
   const l = label.trim()
   if (!l || l.length > 20) return { ok: false, message: 'Give the bay a short label (up to 20 characters).' }
@@ -134,13 +134,13 @@ export async function addBay(me: Me, label: string, ownerId: number | null): Pro
   return { ok: true, message: `Bay ${l} added.` }
 }
 export async function removeBay(me: Me, bayId: number): Promise<R> {
-  if (me.role !== 'admin') return { ok: false, message: 'Admins only.' }
+  if (me.role === 'viewer') return { ok: false, message: 'Viewers can\'t manage bays.' }
   const bay = await loadBay(bayId)
   const { error } = await supabase.from('parking_bays').delete().eq('id', bayId)
   return error ? { ok: false, message: error.message } : { ok: true, message: `Bay ${bay?.label ?? ''} removed.` }
 }
 export async function setBayOwner(me: Me, bayId: number, ownerId: number | null): Promise<R> {
-  if (me.role !== 'admin') return { ok: false, message: 'Admins only.' }
+  if (me.role === 'viewer') return { ok: false, message: 'Viewers can\'t manage bays.' }
   const { error } = await supabase.from('parking_bays').update({ owner_id: ownerId }).eq('id', bayId)
   return error ? { ok: false, message: error.message } : { ok: true, message: 'Owner updated.' }
 }

@@ -121,7 +121,7 @@ export default function ParkingBoard(p: {
             </div>
           ) : null}
 
-          {p.bays.length === 0 ? <p className="cap">No parking bays have been set up yet.{isAdmin ? ' Add them below.' : ' Ask your admin to add them.'}</p> : null}
+          {p.bays.length === 0 ? <p className="cap">No parking bays have been set up yet.{canAct ? ' Add them below.' : ''}</p> : null}
           {p.bays.length > 0 && tally.green + tally.orange === 0 ? <p className="cap">No bays are free on this date yet.</p> : null}
           <div className="pk-bays">
             {visible.map(b => {
@@ -134,7 +134,7 @@ export default function ParkingBoard(p: {
                     <b>{b.label}{mine ? ' · yours' : ''}</b>
                     <span className="cap" style={{ margin: 0 }}>Owner: {b.owner_name ?? 'not assigned'}</span>
                     <span className={`pk-status ${l}`}>
-                      {l === 'green' ? 'Available' : l === 'orange' ? <>Booked by <b>{bk?.booker_name}</b></> : l === 'grey' ? (isAdmin ? 'No owner yet — assign one below' : 'No owner assigned yet') : (mine ? 'Not freed — keeping it for you' : `Not freed by ${b.owner_name}`)}
+                      {l === 'green' ? 'Available' : l === 'orange' ? <>Booked by <b>{bk?.booker_name}</b></> : l === 'grey' ? (canAct ? 'No owner yet — assign one below' : 'No owner assigned yet') : (mine ? 'Not freed — keeping it for you' : `Not freed by ${b.owner_name}`)}
                     </span>
                   </div>
                   <div className="pk-act">
@@ -156,9 +156,9 @@ export default function ParkingBoard(p: {
         </section>
       </div>
 
-      {isAdmin ? (
+      {canAct ? (
         <section className="dash-card" style={{ marginTop: 18 }}>
-          <div className="dash-head"><h2>Manage bays (admin)</h2></div>
+          <div className="dash-head"><h2>Manage bays</h2></div>
           <form className="adm-fields" onSubmit={e => { e.preventDefault(); run(() => addBayAction(newLabel, Number(newOwner)), () => { setNewLabel(''); setNewOwner('') }) }}>
             <label>Bay label<input value={newLabel} maxLength={20} onChange={e => setNewLabel(e.target.value)} placeholder="e.g. B2-045" /></label>
             <label>Owner
