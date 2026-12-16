@@ -2,6 +2,7 @@
 import { useState, useTransition } from 'react'
 import { removePlaceAction, savePlaceAction, votePlaceAction } from './actions'
 import type { Place } from '@/lib/food'
+import Wheel from './Wheel'
 
 // Shrink the picture on the phone before upload (longest side 800px, JPEG).
 function shrink(file: File): Promise<string> {
@@ -33,6 +34,7 @@ const src = (p: Place, n: number) => `/food/photo/${p.id}?n=${n}&v=${p.v}`
 export default function FoodBoard({ canAct, places }: { canAct: boolean; places: Place[] }) {
   const [editing, setEditing] = useState<number | 'new' | null>(null)
   const [q, setQ] = useState('')
+  const [wheel, setWheel] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [pending, start] = useTransition()
   const run = (fn: () => Promise<{ ok: boolean; message: string }>, then?: () => void) =>
@@ -52,6 +54,8 @@ export default function FoodBoard({ canAct, places }: { canAct: boolean; places:
         <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="🔍 Search name, area or note…" aria-label="Search food places" />
         {canAct ? <button className="btn" onClick={() => setEditing(editing === 'new' ? null : 'new')}>+ Add place</button> : null}
       </div>
+      {places.length >= 2 ? <button className="wh-open" onClick={() => setWheel(true)}>🙏 Can&apos;t decide? Jesus, Take the Steering Wheel!</button> : null}
+      {wheel ? <Wheel places={shown.length >= 2 ? shown.map(x => ({ id: x.id, name: x.name, link: mapsLink(x) })) : places.map(x => ({ id: x.id, name: x.name, link: mapsLink(x) }))} onClose={() => setWheel(false)} /> : null}
       {editing === 'new' ? <PlaceForm pending={pending} onCancel={() => setEditing(null)} onSave={v => run(() => savePlaceAction(null, v), () => setEditing(null))} /> : null}
       {places.length === 0 ? <p className="cap">No places yet. Add the first one.</p> : shown.length === 0 ? <p className="cap">Nothing matches.</p> : null}
       <div className="food-grid">

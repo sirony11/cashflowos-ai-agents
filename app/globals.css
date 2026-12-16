@@ -640,3 +640,24 @@ a.home-tile:active, a.dash-tile:active { transform: scale(.97); }
 .food-slot button { position: absolute; top: 3px; right: 3px; width: 24px; height: 24px; border: 0; border-radius: 50%; background: rgba(0,0,0,.65); color: #fff; cursor: pointer; }
 .food-form .food-slot.add { display: grid; place-items: center; border: 1px dashed var(--line-2); cursor: pointer; font-size: 12px; }
 .food-slot.add input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+/* ===== Food: spin the wheel ===== */
+.wh-open { display: block; width: 100%; max-width: 480px; margin: 0 0 14px; padding: 12px; border: 0; border-radius: 999px; background: linear-gradient(90deg, #F3A712, #E4572E); color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; }
+.wh-back { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 12px; background: rgba(20,16,12,.65); overflow-y: auto; }
+.wh-box { position: relative; width: min(380px, 100%); max-height: 94vh; overflow-y: auto; padding: 16px; border-radius: 20px; background: var(--card); text-align: center; }
+.wh-box h2 { font-size: 17px; margin: 0 28px 10px; }
+.wh-x { position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; border: 0; border-radius: 50%; background: var(--paper-2); cursor: pointer; }
+.wh-stage { position: relative; width: 260px; height: 260px; margin: 0 auto; }
+.wh-pointer { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); z-index: 2; font-size: 26px; color: #211C16; text-shadow: 0 0 3px #fff; }
+.wh-wheel { position: relative; width: 100%; height: 100%; border-radius: 50%; border: 6px solid #211C16; transition: transform 4.2s cubic-bezier(.12,.7,.1,1); }
+.wh-label { position: absolute; top: 50%; left: 50%; width: 50%; height: 18px; margin-top: -9px; transform-origin: 0 50%; display: flex; justify-content: flex-end; padding-right: 8px; }
+.wh-label b { font-size: 10.5px; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.6); white-space: nowrap; }
+.wh-jesus { border: 0; background: none; cursor: pointer; padding: 0; margin-top: 4px; animation: wh-bob 1.6s ease-in-out infinite; }
+.wh-jesus:disabled { cursor: default; animation: none; }
+.wh-steer { transform-origin: 60px 108px; }
+.wh-driver.spin .wh-steer { animation: wh-turn .5s linear infinite; }
+.wh-line { margin: 2px 0 8px; font-weight: 600; font-size: 14px; }
+.wh-win { display: flex; flex-direction: column; gap: 8px; align-items: center; padding: 10px; border-radius: var(--r-13); background: rgba(62,155,100,.12); }
+.wh-win b { font-size: 19px; }
+@keyframes wh-turn { to { transform: rotate(360deg); } }
+@keyframes wh-bob { 50% { transform: translateY(-5px); } }
