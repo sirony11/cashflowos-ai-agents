@@ -3,8 +3,8 @@ import { supabase, supabaseConfigured } from '@/lib/supabase'
 import type { Me } from '@/lib/team'
 
 // Lunch spots. Admin, team leads and officers can add / edit / remove any place. One like or dislike each.
-// A place with MORE than 5 dislikes is removed automatically. One food photo per place.
-export const MAX_DISLIKES = 5
+// The 5th dislike removes a place automatically. One food photo per place.
+export const REMOVE_AT_DISLIKES = 5
 export type Place = { id: number; name: string; area: string | null; note: string | null; added_by_name: string | null; photo_v: number | null; likes: number; dislikes: number; mine: number }
 export type PlaceInput = { name: string; area?: string; note?: string; photo?: string | null }   // photo: undefined = keep, null = remove
 type R = { ok: boolean; message: string }
@@ -75,9 +75,9 @@ export async function votePlace(me: Me, id: number, vote: 1 | -1): Promise<R> {
     : await supabase.from('food_votes').upsert({ place_id: id, user_id: me.id, vote }, { onConflict: 'place_id,user_id' })
   if (error) return { ok: false, message: error.message }
   const { data: d } = await supabase.from('food_votes').select('user_id').eq('place_id', id).eq('vote', -1)
-  if ((d?.length ?? 0) > MAX_DISLIKES) {
+  if ((d?.length ?? 0) >= REMOVE_AT_DISLIKES) {
     await supabase.from('food_places').delete().eq('id', id)
-    return { ok: true, message: `${p.name} got more than ${MAX_DISLIKES} dislikes and was removed.` }
+    return { ok: true, message: `${p.name} got ${REMOVE_AT_DISLIKES} dislikes and was removed.` }
   }
   return { ok: true, message: '' }
 }

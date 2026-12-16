@@ -36,7 +36,7 @@ export default function FoodBoard({ canAct, places }: { canAct: boolean; places:
   return (
     <div>
       <h1 className="ph">🍜 Food</h1>
-      <p className="cap">Lunch spots from the team. A place with more than 5 dislikes is removed automatically.</p>
+      <p className="cap">Lunch spots from the team. A place is removed automatically at its 5th dislike.</p>
       {msg ? <div className={`adm-msg ${msg.ok ? 'ok' : 'bad'}`} onClick={() => setMsg(null)}>{msg.text}</div> : null}
       <div className="food-bar">
         <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="🔍 Search name, area or note…" aria-label="Search food places" />
