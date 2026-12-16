@@ -121,7 +121,7 @@ export default function ParkingBoard(p: {
             </div>
           ) : null}
 
-          {p.bays.length === 0 ? <p className="cap">No parking bays have been set up yet.{canAct ? ' Add them below.' : ''}</p> : null}
+          {p.bays.length === 0 ? <p className="cap">No parking bays have been set up yet.{canAct ? ' Add yours below.' : ''}</p> : null}
           {p.bays.length > 0 && tally.green + tally.orange === 0 ? <p className="cap">No bays are free on this date yet.</p> : null}
           <div className="pk-bays">
             {visible.map(b => {
@@ -134,7 +134,7 @@ export default function ParkingBoard(p: {
                     <b>{b.label}{mine ? ' · yours' : ''}</b>
                     <span className="cap" style={{ margin: 0 }}>Owner: {b.owner_name ?? 'not assigned'}</span>
                     <span className={`pk-status ${l}`}>
-                      {l === 'green' ? 'Available' : l === 'orange' ? <>Booked by <b>{bk?.booker_name}</b></> : l === 'grey' ? (canAct ? 'No owner yet — assign one below' : 'No owner assigned yet') : (mine ? 'Not freed — keeping it for you' : `Not freed by ${b.owner_name}`)}
+                      {l === 'green' ? 'Available' : l === 'orange' ? <>Booked by <b>{bk?.booker_name}</b></> : l === 'grey' ? (isAdmin ? 'No owner yet — assign one below' : 'No owner assigned yet') : (mine ? 'Not freed — keeping it for you' : `Not freed by ${b.owner_name}`)}
                     </span>
                   </div>
                   <div className="pk-act">
@@ -158,24 +158,24 @@ export default function ParkingBoard(p: {
 
       {canAct ? (
         <section className="dash-card" style={{ marginTop: 18 }}>
-          <div className="dash-head"><h2>Manage bays</h2></div>
-          <form className="adm-fields" onSubmit={e => { e.preventDefault(); run(() => addBayAction(newLabel, Number(newOwner)), () => { setNewLabel(''); setNewOwner('') }) }}>
+          <div className="dash-head"><h2>{isAdmin ? 'Manage bays' : 'My bay'}</h2></div>
+          <form className="adm-fields" onSubmit={e => { e.preventDefault(); run(() => addBayAction(newLabel, isAdmin ? Number(newOwner) : p.me.id), () => { setNewLabel(''); setNewOwner('') }) }}>
             <label>Bay label<input value={newLabel} maxLength={20} onChange={e => setNewLabel(e.target.value)} placeholder="e.g. B2-045" /></label>
-            <label>Owner
+            {isAdmin ? <label>Owner
               <select value={newOwner} onChange={e => setNewOwner(e.target.value)}>
                 <option value="" disabled>Choose the owner…</option>
                 {p.users.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
               </select>
-            </label>
-            <button className="btn" disabled={pending || !newLabel.trim() || !newOwner}>Add bay</button>
+            </label> : null}
+            <button className="btn" disabled={pending || !newLabel.trim() || (isAdmin && !newOwner)}>{isAdmin ? 'Add bay' : 'Add my bay'}</button>
           </form>
           <ul className="pk-manage">
-            {p.bays.map(b => (
-              <li key={b.id}><b>{b.label}</b><select className="tt-select" value={b.owner_id ?? ''} disabled={pending} aria-label={`Owner of ${b.label}`}
+            {(isAdmin ? p.bays : myBays).map(b => (
+              <li key={b.id}><b>{b.label}</b>{isAdmin ? <select className="tt-select" value={b.owner_id ?? ''} disabled={pending} aria-label={`Owner of ${b.label}`}
                   onChange={e => run(() => setBayOwnerAction(b.id, e.target.value ? Number(e.target.value) : null))}>
                   <option value="">— choose owner —</option>
                   {p.users.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
-                </select>
+                </select> : null}
                 <button className="btn ghost" disabled={pending} onClick={() => { if (confirm(`Remove bay ${b.label}? Its bookings are deleted too.`)) run(() => removeBayAction(b.id)) }}>Remove</button></li>
             ))}
           </ul>
