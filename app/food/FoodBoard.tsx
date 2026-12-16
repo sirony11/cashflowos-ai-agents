@@ -20,6 +20,16 @@ function shrink(file: File): Promise<string> {
   })
 }
 
+// The location bar: a pasted Google Maps link opens as is; anything else is searched on Google Maps.
+const MAPS_URL = /https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|maps\.google\.[a-z.]+|(www\.)?google\.[a-z.]+\/maps)[^\s]*/i
+function mapsLink(p: Place) {
+  // a link pasted into Area (places saved before the location bar existed) works too
+  const m = (p.maps ?? '').match(MAPS_URL) ?? (p.maps ? null : (p.area ?? '').match(MAPS_URL))
+  if (m) return m[0]
+  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.maps || [p.name, p.area].filter(Boolean).join(' '))
+}
+const src = (p: Place, n: number) => `/food/photo/${p.id}?n=${n}&v=${p.v}`
+
 export default function FoodBoard({ canAct, places }: { canAct: boolean; places: Place[] }) {
   const [editing, setEditing] = useState<number | 'new' | null>(null)
   const [q, setQ] = useState('')
@@ -49,10 +59,14 @@ export default function FoodBoard({ canAct, places }: { canAct: boolean; places:
           <PlaceForm key={p.id} place={p} pending={pending} onCancel={() => setEditing(null)} onSave={v => run(() => savePlaceAction(p.id, v), () => setEditing(null))} />
         ) : (
           <article key={p.id} className="food-card">
-            {p.photo_v ? <img src={`/food/photo/${p.id}?v=${p.photo_v}`} alt={`Food at ${p.name}`} loading="lazy" /> : <div className="food-nophoto" aria-hidden="true">🍽️</div>}
+            {p.photos.length ? (
+              <div className="food-strip">{p.photos.map((n, i) => <a key={n} href={src(p, n)} target="_blank" rel="noreferrer"><img src={src(p, n)} alt={`Food at ${p.name}, picture ${i + 1}`} loading="lazy" /></a>)}</div>
+            ) : <div className="food-nophoto" aria-hidden="true">🍽️</div>}
+            {p.photos.length > 1 ? <span className="food-count">{p.photos.length} pictures · swipe</span> : null}
             <div className="food-body">
               <b>{p.name}</b>
-              {p.area ? <span>📍 {p.area}</span> : null}
+              {p.area && !MAPS_URL.test(p.area) ? <span>📍 {p.area}</span> : null}
+              <a className="food-map" href={mapsLink(p)} target="_blank" rel="noopener noreferrer">🗺️ Open in Google Maps</a>
               {p.note ? <span>📝 {p.note}</span> : null}
               {p.added_by_name ? <span className="cap" style={{ margin: 0 }}>Added by {p.added_by_name}</span> : null}
               <div className="food-act">
@@ -71,23 +85,34 @@ export default function FoodBoard({ canAct, places }: { canAct: boolean; places:
   )
 }
 
-function PlaceForm(p: { place?: Place; pending: boolean; onCancel: () => void; onSave: (v: { name: string; area: string; note: string; photo?: string | null }) => void }) {
+function PlaceForm(p: { place?: Place; pending: boolean; onCancel: () => void; onSave: (v: { name: string; area: string; note: string; maps: string; photos: (string | null | undefined)[] }) => void }) {
   const [name, setName] = useState(p.place?.name ?? '')
-  const [area, setArea] = useState(p.place?.area ?? '')
+  const [area, setArea] = useState(MAPS_URL.test(p.place?.area ?? '') ? '' : p.place?.area ?? '')
   const [note, setNote] = useState(p.place?.note ?? '')
-  const [photo, setPhoto] = useState<string | null | undefined>(undefined)
+  const [maps, setMaps] = useState(p.place?.maps ?? (MAPS_URL.test(p.place?.area ?? '') ? p.place!.area! : ''))
+  const [photos, setPhotos] = useState<(string | null | undefined)[]>([undefined, undefined, undefined])
   const [err, setErr] = useState('')
-  const preview = photo === undefined ? (p.place?.photo_v ? `/food/photo/${p.place.id}?v=${p.place.photo_v}` : null) : photo
+  const put = (i: number, v: string | null) => setPhotos(a => a.map((x, k) => (k === i ? v : x)))
   return (
-    <form className="adm-panel food-form" onSubmit={e => { e.preventDefault(); p.onSave({ name, area, note, photo }) }}>
+    <form className="adm-panel food-form" onSubmit={e => { e.preventDefault(); p.onSave({ name, area, note, maps, photos }) }}>
       <label>Name<input value={name} maxLength={60} required onChange={e => setName(e.target.value)} placeholder="e.g. Ah Meng Chicken Rice" /></label>
-      <label>Where<input value={area} maxLength={100} onChange={e => setArea(e.target.value)} placeholder="Area, floor or map link" /></label>
+      <label>Area<input value={area} maxLength={100} onChange={e => setArea(e.target.value)} placeholder="Area or floor" /></label>
+      <label>🗺️ Google location<input value={maps} maxLength={500} onChange={e => setMaps(e.target.value)} placeholder="Paste the Google Maps share link, or type the address" /></label>
       <label>Note<input value={note} maxLength={200} onChange={e => setNote(e.target.value)} placeholder="What to try, price…" /></label>
-      <label>Food picture (one)<input type="file" accept="image/*" onChange={async e => {
-        const f = e.target.files?.[0]; if (!f) return
-        try { setPhoto(await shrink(f)); setErr('') } catch (x: any) { setErr(x.message) }
-      }} /></label>
-      {preview ? <div className="food-preview"><img src={preview} alt="Preview" /><button type="button" className="btn ghost" onClick={() => setPhoto(null)}>Remove picture</button></div> : null}
+      <span className="food-label">Food pictures (up to 3)</span>
+      <div className="food-slots">
+        {[0, 1, 2].map(i => {
+          const preview = photos[i] === undefined ? (p.place?.photos.includes(i + 1) ? src(p.place, i + 1) : null) : photos[i]
+          return preview ? (
+            <div key={i} className="food-slot"><img src={preview} alt={`Picture ${i + 1}`} /><button type="button" onClick={() => put(i, null)} aria-label={`Remove picture ${i + 1}`}>✕</button></div>
+          ) : (
+            <label key={i} className="food-slot add">+ Picture<input type="file" accept="image/*" onChange={async e => {
+              const f = e.target.files?.[0]; if (!f) return
+              try { put(i, await shrink(f)); setErr('') } catch (x: any) { setErr(x.message) }
+            }} /></label>
+          )
+        })}
+      </div>
       {err ? <p className="cap" style={{ color: 'var(--rust)' }}>{err}</p> : null}
       <div className="btnrow">
         <button className="btn" disabled={p.pending || !name.trim()}>Save</button>

@@ -3,29 +3,30 @@ import { supabase, supabaseConfigured } from '@/lib/supabase'
 import type { Me } from '@/lib/team'
 
 // Lunch spots. Admin, team leads and officers can add / edit / remove any place. One like or dislike each.
-// The 5th dislike removes a place automatically. One food photo per place.
+// The 5th dislike removes a place automatically. Up to 3 food photos per place.
 export const REMOVE_AT_DISLIKES = 5
-export type Place = { id: number; name: string; area: string | null; note: string | null; added_by_name: string | null; photo_v: number | null; likes: number; dislikes: number; mine: number }
-export type PlaceInput = { name: string; area?: string; note?: string; photo?: string | null }   // photo: undefined = keep, null = remove
+export type Place = { id: number; name: string; area: string | null; note: string | null; maps: string | null; added_by_name: string | null; photos: number[]; v: number; likes: number; dislikes: number; mine: number }
+export type PlaceInput = { name: string; area?: string; note?: string; maps?: string; photos?: (string | null | undefined)[] }   // per slot: undefined = keep, null = remove
+const PHOTO_COLS = ['photo', 'photo2', 'photo3'] as const
 type R = { ok: boolean; message: string }
 
 const viewer: R = { ok: false, message: 'Viewers can\'t change the food list.' }
 
 export async function getPlaces(meId: number): Promise<Place[]> {
   if (!supabaseConfigured) return []
-  const [{ data: p }, { data: v }, { data: u }, { data: ph }] = await Promise.all([
-    supabase.from('food_places').select('id,name,area,note,added_by,updated_at'),
+  const [{ data: p }, { data: v }, { data: u }, ...has] = await Promise.all([
+    supabase.from('food_places').select('id,name,area,note,maps,added_by,updated_at'),
     supabase.from('food_votes').select('place_id,user_id,vote'),
     supabase.from('app_users').select('id,name'),
-    supabase.from('food_places').select('id').not('photo', 'is', null),
+    ...PHOTO_COLS.map(c => supabase.from('food_places').select('id').not(c, 'is', null)),
   ])
-  const hasPhoto = new Set((ph ?? []).map((x: any) => x.id))
+  const hasPhoto = has.map(h => new Set((h.data ?? []).map((x: any) => x.id)))
   return ((p ?? []) as any[]).map(x => {
     const votes = ((v ?? []) as any[]).filter(y => y.place_id === x.id)
     return {
-      id: x.id, name: x.name, area: x.area, note: x.note,
+      id: x.id, name: x.name, area: x.area, note: x.note, maps: x.maps,
       added_by_name: ((u ?? []) as any[]).find(y => y.id === x.added_by)?.name ?? null,
-      photo_v: hasPhoto.has(x.id) ? new Date(x.updated_at).getTime() : null,
+      photos: [1, 2, 3].filter(n => hasPhoto[n - 1].has(x.id)), v: new Date(x.updated_at).getTime(),
       likes: votes.filter(y => y.vote === 1).length, dislikes: votes.filter(y => y.vote === -1).length,
       mine: votes.find(y => y.user_id === meId)?.vote ?? 0,
     }
@@ -35,10 +36,12 @@ export async function getPlaces(meId: number): Promise<Place[]> {
 function clean(input: PlaceInput): { error: string } | { row: Record<string, string | null> } {
   const name = (input.name ?? '').trim()
   if (!name || name.length > 60) return { error: 'Give the place a name (up to 60 characters).' }
-  const row: Record<string, string | null> = { name, area: (input.area ?? '').trim().slice(0, 100) || null, note: (input.note ?? '').trim().slice(0, 200) || null }
-  if (input.photo !== undefined) {
-    if (input.photo !== null && (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(input.photo) || input.photo.length > 400_000)) return { error: 'That picture could not be used. Try another.' }
-    row.photo = input.photo
+  const row: Record<string, string | null> = { name, area: (input.area ?? '').trim().slice(0, 100) || null, note: (input.note ?? '').trim().slice(0, 200) || null, maps: (input.maps ?? '').trim().slice(0, 500) || null }
+  for (const [i, col] of PHOTO_COLS.entries()) {
+    const photo = input.photos?.[i]
+    if (photo === undefined) continue
+    if (photo !== null && (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(photo) || photo.length > 400_000)) return { error: 'That picture could not be used. Try another.' }
+    row[col] = photo
   }
   return { row }
 }

@@ -9,6 +9,7 @@ const here = dirname(fileURLToPath(import.meta.url))
 
 const nextConfig: NextConfig = {
   turbopack: { root: here },
+  experimental: { serverActions: { bodySizeLimit: '2mb' } },   // three food pictures in one save
 }
 
 export default nextConfig

@@ -12,3 +12,5 @@ alter table food_places enable row level security;
 alter table food_votes enable row level security;
 grant all on food_places, food_votes to service_role;
 grant usage, select on all sequences in schema public to service_role;
+-- Google Maps location + up to 3 pictures per place
+alter table food_places add column if not exists maps text, add column if not exists photo2 text, add column if not exists photo3 text;
