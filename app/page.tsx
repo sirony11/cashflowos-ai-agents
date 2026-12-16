@@ -27,22 +27,21 @@ function count(tasks: Task[]): Counts {
 }
 const sum = (a: Counts[]) => a.reduce((s, c) => ({ open: s.open + c.open, coming: s.coming + c.coming, overdue: s.overdue + c.overdue }), { open: 0, coming: 0, overdue: 0 })
 
-function Nums({ c }: { c: Counts }) {
-  return (
-    <>
-      <td className="num" data-label="Open">{c.open}</td>
-      <td className="num" data-label="Coming due">{c.coming ? <span className="tt-pill due_soon">{c.coming}</span> : 0}</td>
-      <td className="num" data-label="Overdue">{c.overdue ? <span className="tt-pill overdue">{c.overdue}</span> : 0}</td>
-    </>
-  )
+// Each number is a button to the matching list (/cases). `of` = "&person=1" / "&team=2"; null = this viewer may not open it.
+function Nums({ c, of }: { c: Counts; of: string | null }) {
+  const cell = (show: string, label: string, n: number, pill?: string) => {
+    const v = pill && n ? <span className={`tt-pill ${pill}`}>{n}</span> : n
+    return <td className="num" data-label={label}>{of !== null && n ? <Link className="num-link" href={`/cases?show=${show}${of}`}>{v}</Link> : v}</td>
+  }
+  return <>{cell("open", "Open", c.open)}{cell("coming", "Coming due", c.coming, "due_soon")}{cell("overdue", "Overdue", c.overdue, "overdue")}</>
 }
 
 function Tiles({ c }: { c: Counts }) {
   return (
     <div className="home-tiles">
-      <div className="home-tile"><span>Open tasks</span><b>{c.open}</b></div>
-      <div className="home-tile due_soon"><span>Coming due ({COMING_DAYS} days)</span><b>{c.coming}</b></div>
-      <div className="home-tile overdue"><span>Overdue</span><b>{c.overdue}</b></div>
+      <Link href="/cases?show=open" className="home-tile"><span>Open tasks</span><b>{c.open}</b></Link>
+      <Link href="/cases?show=coming" className="home-tile due_soon"><span>Coming due ({COMING_DAYS} days)</span><b>{c.coming}</b></Link>
+      <Link href="/cases?show=overdue" className="home-tile overdue"><span>Overdue</span><b>{c.overdue}</b></Link>
     </div>
   )
 }
@@ -87,7 +86,7 @@ export default async function Home() {
             <thead><tr><th>Officer</th><th className="num">Open</th><th className="num">Coming due</th><th className="num">Overdue</th></tr></thead>
             <tbody>
               {rows.length === 0 ? <tr><td colSpan={4} className="cap">No officers in your team yet.</td></tr> : rows.map(({ m, c }) => (
-                <tr key={m.id}><td><Person m={m} /></td><Nums c={c} /></tr>
+                <tr key={m.id}><td><Person m={m} /></td><Nums c={c} of={`&person=${m.id}`} /></tr>
               ))}
             </tbody>
           </table>
@@ -128,12 +127,12 @@ export default async function Home() {
               <tr className="home-team">
                 <td>{leads.length ? leads.map(l => <Person key={l.id} m={l} />) : <span className="cap">No lead set</span>}</td>
                 <td><b>{g.name}</b> <span className="cap">· {g.people.length} people</span></td>
-                <Nums c={c} />
+                <Nums c={c} of={`&team=${g.id}`} />
               </tr>
               {per.sort((a, b) => b.c.overdue - a.c.overdue || b.c.coming - a.c.coming).map(({ m, c: pc }) => (
                 <tr key={m.id} className="home-officer">
                   <td colSpan={2}><Person m={m} />{m.is_lead ? <span className="cap"> · lead</span> : null}</td>
-                  <Nums c={pc} />
+                  <Nums c={pc} of={`&person=${m.id}`} />
                 </tr>
               ))}
             </tbody>

@@ -595,3 +595,16 @@ code {
 .org-head { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; }
 .org-head .org-boss { min-width: 190px; border: 2px solid var(--clay); }
 .org-line { width: 2px; height: 28px; margin: 0 auto 8px; background: var(--clay); opacity: .6; }
+
+/* tappable numbers + the list they open */
+a.home-tile, a.dash-tile { text-decoration: none; color: inherit; cursor: pointer; }
+a.home-tile:active, a.dash-tile:active { transform: scale(.97); }
+.num-link { display: inline-block; min-width: 44px; padding: 2px 10px; color: inherit; font-weight: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.case-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.case-tabs a { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); font-size: 13px; text-decoration: none; color: inherit; }
+.case-tabs a.on { background: var(--clay); border-color: var(--clay); color: #fff; }
+.case-list { display: flex; flex-direction: column; gap: 8px; max-width: 720px; }
+.case { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid var(--line); border-left: 5px solid #3E9B64; border-radius: var(--r-13); background: var(--card); text-decoration: none; color: inherit; font-size: 13.5px; }
+.case b { font-size: 16px; }
+.case.late { border-left-color: #D9483B; } .case.soon { border-left-color: #E0A526; } .case.done { border-left-color: #B9B2A6; }
+.case-due { font-weight: 600; }

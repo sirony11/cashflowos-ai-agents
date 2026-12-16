@@ -54,10 +54,10 @@ export default function Dashboard({ name, scope, tasks, members, types, notes, m
         </div>
 
         <div className="dash-tiles">
-          <div className="dash-tile t-total"><span>📋</span><b>{total}</b><small>Total tasks</small></div>
-          <div className="dash-tile t-prog"><span>⏳</span><b>{open.length - overdue}</b><small>In progress</small></div>
-          <div className="dash-tile t-late"><span>⏰</span><b>{overdue}</b><small>Overdue</small></div>
-          <div className="dash-tile t-done"><span>✅</span><b>{done}</b><small>Completed</small></div>
+          <Link href="/cases?show=all" className="dash-tile t-total"><span>📋</span><b>{total}</b><small>Total tasks</small></Link>
+          <Link href="/cases?show=progress" className="dash-tile t-prog"><span>⏳</span><b>{open.length - overdue}</b><small>In progress</small></Link>
+          <Link href="/cases?show=overdue" className="dash-tile t-late"><span>⏰</span><b>{overdue}</b><small>Overdue</small></Link>
+          <Link href="/cases?show=done" className="dash-tile t-done"><span>✅</span><b>{done}</b><small>Completed</small></Link>
         </div>
 
         <div className="dash-row">
