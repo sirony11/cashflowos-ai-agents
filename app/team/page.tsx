@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { getCurrentUser } from '@/lib/auth'
 import Avatar from '@/app/_components/Avatar'
-import { getMe, getTaskTypes, getTeams, stageLabel, taskTiming, tasksFor, visibleMembers } from '@/lib/team'
+import { getMe, getTaskTypes, getTeams, stageLabel, taskTiming, tasksFor, teamHeads, visibleMembers } from '@/lib/team'
 
 export const dynamic = 'force-dynamic'
 
@@ -12,14 +12,15 @@ export default async function TeamPage() {
   const me = await getMe(user)
   const [teams, members, types] = await Promise.all([getTeams(), visibleMembers(me), getTaskTypes()])
   const tasks = await tasksFor(members.map(m => m.id))
+  const heads = await teamHeads()
   const byMember = (id: number) => tasks.filter(t => t.assignee_id === id)
   const overdue = tasks.map(t => ({ t, ...taskTiming(t) })).filter(x => x.status === 'overdue').sort((a, b) => a.daysLeft - b.daysLeft)
   const name = (id: number) => members.find(m => m.id === id)?.name ?? '?'
   const typeLabel = (k: string) => types.find(t => t.key === k)?.label ?? k
 
   const groups = [
-    ...teams.map(t => ({ key: String(t.id), title: t.name, people: members.filter(m => m.team_id === t.id) })),
-    { key: 'none', title: 'No team yet', people: members.filter(m => m.team_id == null) },
+    ...teams.map(t => ({ key: String(t.id), title: t.name, people: members.filter(m => m.team_id === t.id && m.role !== 'admin').sort((a, b) => Number(b.is_lead) - Number(a.is_lead)) })),
+    { key: 'none', title: 'No team yet', people: members.filter(m => m.team_id == null && m.role !== 'admin') },
   ].filter(g => g.people.length > 0)
 
   return (
@@ -51,6 +52,21 @@ export default async function TeamPage() {
           </div>
         </>
       ) : null}
+
+      <div className="org-head">
+        {heads.map(h => {
+          const open = byMember(h.id), seen = members.some(m => m.id === h.id)
+          return (
+            <Link key={h.id} href={`/team/${h.id}`} className="adm-card org-boss" style={{ textDecoration: 'none' }}>
+              <span className="adm-new" style={{ background: 'var(--rust)' }}>Team Head</span>
+              <Avatar name={h.name} photo={h.photo} size={72} />
+              <span className="adm-name">{h.name}</span>
+              <span className="adm-date">{seen ? `${open.length} open` : '🔒 Private · give a task'}</span>
+            </Link>
+          )
+        })}
+      </div>
+      {groups.length > 0 ? <div className="org-line" aria-hidden /> : null}
 
       {groups.length === 0 ? (
         <p className="cap">No people yet. {me.role === 'admin' ? 'Add teams and invite officers in the Admin tab.' : ''}</p>

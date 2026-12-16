@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase'
 import { matchesDue, resolveWindow, weekBounds } from '@/lib/task-filter'
 import type { AppUser } from '@/lib/auth'
 import {
-  STAGES, DRAWDOWN_CHECKLIST, addTask, checklistSummary, setChecklist, addChecklistItem, removeChecklistItem, getMe, getTaskTypes, moveStage, setDue, stageLabel, taskTiming, tasksFor, todayMY, dayName, visibleMembers,
+  STAGES, DRAWDOWN_CHECKLIST, addTask, checklistSummary, setChecklist, addChecklistItem, removeChecklistItem, getMe, getTaskTypes, moveStage, setDue, stageLabel, taskTiming, tasksFor, todayMY, dayName, visibleMembers, teamHeads,
   type Me, type Member,
 } from '@/lib/team'
 
@@ -117,6 +117,7 @@ export async function runTeamTool(name: string, input: any, me: Me | null, readO
     if (!me) return JSON.stringify({ status: 'error', message: 'Your Telegram is not linked to a user. Ask the admin to link it in the Admin tab.' })
     if (readOnly && name !== 'team_tasks') return JSON.stringify({ status: 'refused', message: 'This user is view-only.' })
     const members = await visibleMembers(me)
+    const withHeads = [...members, ...(await teamHeads()).filter(h => !members.some(m => m.id === h.id))]
     const types = await getTaskTypes()
 
     if (name === 'team_tasks') {
@@ -163,7 +164,7 @@ export async function runTeamTool(name: string, input: any, me: Me | null, readO
     }
 
     if (name === 'team_add_task') {
-      const who = pick(members, me, input?.person)
+      const who = pick(withHeads, me, input?.person)
       if (typeof who === 'string') return JSON.stringify({ status: 'error', message: who })
       if (who.length !== 1) return JSON.stringify({ status: 'ambiguous', candidates: who.map(m => m.name) })
       const r = await addTask(me, { assigneeId: who[0].id, type: String(input?.type || ''), client: String(input?.client || ''), dueDate: input?.due_date, notes: input?.notes })
@@ -171,14 +172,14 @@ export async function runTeamTool(name: string, input: any, me: Me | null, readO
     }
 
     if (name === 'team_update_task') {
-      const scope = input?.person ? pick(members, me, input.person) : members
+      const scope = input?.person ? pick(withHeads, me, input.person) : withHeads
       if (typeof scope === 'string') return JSON.stringify({ status: 'error', message: scope })
       const q = String(input?.client || '').trim().toLowerCase()
-      const hits = (await tasksFor(scope.map(m => m.id))).filter(t => t.client.toLowerCase().includes(q))
+      const hits = (await tasksFor(scope.map(m => m.id))).filter(t => t.client.toLowerCase().includes(q) && (members.some(m => m.id === t.assignee_id) || t.created_by === me.id))
       if (hits.length === 0) return JSON.stringify({ status: 'error', message: `No open task matching "${input?.client}".` })
       if (hits.length > 1) return JSON.stringify({
         status: 'ambiguous',
-        candidates: hits.map(t => `${t.client} · ${types.find(y => y.key === t.type)?.label} · ${members.find(m => m.id === t.assignee_id)?.name}`),
+        candidates: hits.map(t => `${t.client} · ${types.find(y => y.key === t.type)?.label} · ${withHeads.find(m => m.id === t.assignee_id)?.name}`),
       })
       const out: string[] = []
       if (input?.stage) { const r = await moveStage(me, hits[0].id, String(input.stage)); out.push(r.message); if (!r.ok) return JSON.stringify({ status: 'error', message: r.message }) }

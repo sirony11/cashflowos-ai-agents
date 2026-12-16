@@ -590,3 +590,8 @@ code {
 
 .dd-add { display: flex; gap: 8px; margin-top: 8px; }
 .dd-add input { flex: 1; min-width: 0; }
+
+/* org chart: Team Head above the teams */
+.org-head { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; }
+.org-head .org-boss { min-width: 190px; border: 2px solid var(--clay); }
+.org-line { width: 2px; height: 28px; margin: 0 auto 8px; background: var(--clay); opacity: .6; }

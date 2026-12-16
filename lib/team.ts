@@ -17,6 +17,7 @@ export type Task = {
   stage: string; stage_started_at: string; start_date: string; due_date: string
   done_at: string | null; created_at: string
   checklist?: CheckItem[] | null
+  created_by?: number | null
   oc_date?: string | null
 }
 export type Me = AppUser & { team_id?: number | null; is_lead?: boolean }
@@ -79,13 +80,25 @@ export function stageLabel(types: TaskType[], t: Pick<Task, 'type' | 'stage'>) {
 // Admin: everyone. Team lead: their own team + admins. Officer: themselves + their team lead + admins. Viewer: edit nothing.
 export function canSee(me: Me, m: Member) {
   if (me.role === 'admin' || me.id === m.id) return true
-  if (m.role === 'admin') return true                       // everyone can work upward: admins
+  if (m.role === 'admin') return false                      // the Team Head's tasks are private (admins only)
   if (me.team_id != null && m.is_lead && m.team_id === me.team_id) return true   // ...and their own team lead
   return !!me.is_lead && me.team_id != null && me.team_id === m.team_id
 }
 export function canEdit(me: Me, m: Member) {
   if (me.role === 'viewer') return false
   return canSee(me, m)
+}
+
+// Anyone (not a viewer) may GIVE the Team Head (admin) a task; they can then see/edit only the ones they added.
+export function canAssign(me: Me, m: Member) {
+  return me.role !== 'viewer' && (canSee(me, m) || m.role === 'admin')
+}
+export function canTouch(me: Me, m: Member, t: { created_by?: number | null }) {
+  return canEdit(me, m) || (me.role !== 'viewer' && m.role === 'admin' && t.created_by === me.id)
+}
+export async function teamHeads(): Promise<Member[]> {
+  const { data } = await supabase.from('app_users').select(MEMBER_COLS).eq('role', 'admin').neq('status', 'disabled').order('name')
+  return (data ?? []) as Member[]
 }
 
 // Client must be a code/nickname: refuse anything that looks like an account/IC number.
@@ -159,7 +172,7 @@ type R = { ok: boolean; message: string; task?: Task }
 
 export async function addTask(me: Me, input: { assigneeId: number; type: string; client: string; dueDate?: string; notes?: string }): Promise<R> {
   const m = await getMember(input.assigneeId)
-  if (!m || !canEdit(me, m)) return { ok: false, message: "You can't add tasks for that person." }
+  if (!m || !canAssign(me, m)) return { ok: false, message: "You can't add tasks for that person." }
   const tt = (await getTaskTypes()).find(t => t.key === input.type)
   if (!tt) return { ok: false, message: 'Unknown task type.' }
   const problem = clientProblem(input.client)
@@ -205,7 +218,7 @@ async function loadEditable(me: Me, taskId: number) {
   const { data: t } = await supabase.from('team_tasks').select('*').eq('id', taskId).maybeSingle()
   if (!t) return { error: 'Task not found.' as const }
   const m = await getMember(t.assignee_id)
-  if (!m || !canEdit(me, m)) return { error: "You can't change that task." as const }
+  if (!m || !canTouch(me, m, t as Task)) return { error: "You can't change that task." as const }
   return { task: t as Task, member: m }
 }
 

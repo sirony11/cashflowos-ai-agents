@@ -2,7 +2,7 @@ import { notFound, redirect } from 'next/navigation'
 import { getCurrentUser } from '@/lib/auth'
 import Avatar from '@/app/_components/Avatar'
 import {
-  STAGES, canEdit, canSee, getMe, getMember, getTaskTypes, getTeams, stageLabel, taskEvents, taskTiming, tasksFor, todayMY,
+  STAGES, canAssign, canEdit, canSee, getMe, getMember, getTaskTypes, getTeams, stageLabel, taskEvents, taskTiming, tasksFor, todayMY,
 } from '@/lib/team'
 import TaskBoard from './TaskBoard'
 
@@ -15,10 +15,11 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
   if (!user) redirect('/login')
   const me = await getMe(user)
   const member = await getMember(Number(id))
-  if (!member || !canSee(me, member)) notFound()
+  if (!member || !canAssign(me, member) && !(member && canSee(me, member))) notFound()
+  const full = canSee(me, member)   // false = Team Head viewed by someone else: only what they added themselves
 
   const [types, teams] = await Promise.all([getTaskTypes(), getTeams()])
-  const tasks = await tasksFor([member.id], { includeDone: done === '1' })
+  const tasks = (await tasksFor([member.id], { includeDone: done === '1' })).filter(t => full || t.created_by === me.id)
   const events = await taskEvents(tasks.map(t => t.id))
   const team = teams.find(t => t.id === member.team_id)
 
@@ -46,12 +47,13 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
         <Avatar name={member.name} photo={member.photo} size={52} />
         <div>
           <h1 className="ph">{member.name}</h1>
-          <p className="cap" style={{ margin: 0 }}>{team?.name ?? 'No team'}{member.is_lead ? ' · Team lead' : ''}</p>
+          <p className="cap" style={{ margin: 0 }}>{member.role === 'admin' ? 'Team Head' : <>{team?.name ?? 'No team'}{member.is_lead ? ' · Team lead' : ''}</>}</p>
         </div>
       </div>
+      {!full ? <p className="cap">🔒 {member.name}&apos;s tasks are private. You can give a new task, and see only the ones you added.</p> : null}
       <TaskBoard
         memberId={member.id}
-        editable={canEdit(me, member)}
+        editable={full ? canEdit(me, member) : true}
         types={types}
         today={todayMY()}
         rows={rows}

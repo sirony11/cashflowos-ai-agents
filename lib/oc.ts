@@ -1,7 +1,7 @@
 import 'server-only'
 import { supabase } from '@/lib/supabase'
 import { sendMessage } from '@/lib/telegram'
-import { daysBetween, getMember, todayMY, canEdit, type Me, type Task } from '@/lib/team'
+import { daysBetween, getMember, todayMY, canTouch, type Me, type Task } from '@/lib/team'
 
 // Organisation Committee (OC) date on a task. Setting or removing it tells the
 // admins (Edmund) and the officer's team lead on Telegram straight away; the
@@ -27,7 +27,7 @@ export async function setOcDate(me: Me, taskId: number, date: string | null, rea
   if (!t) return { ok: false, message: 'Task not found.' }
   const task = t as Task
   const m = await getMember(task.assignee_id)
-  if (!m || !canEdit(me, m)) return { ok: false, message: "You can't change that task." }
+  if (!m || !canTouch(me, m, task)) return { ok: false, message: "You can't change that task." }
   const old = task.oc_date ?? null
   if (date === null && !old) return { ok: false, message: `${task.client} has no OC date to remove.` }
   if (date === old) return { ok: true, message: `${task.client} is already set for OC on ${nice(date!)}.` }
