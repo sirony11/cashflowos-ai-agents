@@ -1,6 +1,7 @@
 'use client'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import CalcIcon from './CalcIcon'
 
 // The desktop sidebar: Team (overview + each team's officers) and Account.
 export type TeamNav = { team: string; members: { id: number; name: string; overdue: number }[] }[]
@@ -8,7 +9,7 @@ export type TeamNav = { team: string; members: { id: number; name: string; overd
 export function accountTabs(role: string) {
   return [
     ...(role === 'admin' ? [{ href: '/admin', label: 'Admin' }] : []),
-    { href: '/bills', label: '🧮 555' },
+    { href: '/bills', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><CalcIcon size={16} /> 555</span> },
     { href: '/food', label: '🍜 Food' },
     { href: '/parking', label: '🅿️ Parking' },
     { href: '/break', label: '☕ Break Room' },
