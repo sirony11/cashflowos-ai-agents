@@ -25,7 +25,7 @@ export default function Nav({ role = 'admin', people = [] }: { role?: string; pe
       <div className="nav-group">
         <p className="nav-label">Team</p>
         <Link href="/" className={path === '/' ? 'active' : ''}>
-          <span>Home</span>
+          <span>Task</span>
           {totalLate ? <span className="nav-badge late" aria-label={`${totalLate} overdue`}>{totalLate}</span> : null}
         </Link>
         {people.map(g => (
