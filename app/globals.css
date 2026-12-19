@@ -712,3 +712,6 @@ a.home-tile:active, a.dash-tile:active { transform: scale(.97); }
 
 .bl-card.shots.live { border-left-color: #D93025; box-shadow: 0 0 0 1px rgba(217,48,37,.25); }
 .bl-livepill { color: #D93025; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.bl-note p { margin: 0; }
+.bl-note p + p { margin-top: 8px; }

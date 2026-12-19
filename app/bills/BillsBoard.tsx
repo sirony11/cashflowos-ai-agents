@@ -43,7 +43,10 @@ export default function BillsBoard({ me, bills, users, openId, shotTabs, openSho
   return (
     <div>
       <div className="bl-head"><CalcLogo /><div><h1 className="ph" style={{ margin: 0 }}>555</h1><p className="cap" style={{ margin: 0 }}>Split a meal bill, fairly.</p></div></div>
-      <p className="bl-note">🔒 Each bill is private: only the people at that meal can see it. It is <b>deleted automatically once everyone has paid</b>, and the person who paid is told (with a summary for shots). Shots sessions are live for 45 minutes.</p>
+      <div className="bl-note">
+        <p>🔒 <b>+ New bill</b> — private to the people at that meal. <b>Deleted automatically once everyone has paid</b>, and the person who paid is told.</p>
+        <p>🥃 <b>+ New shots</b> — private to the host and the people in it. <b>Live for 45 minutes</b> (the host can close it earlier). Deleted once everyone has settled, with a summary sent to the host.</p>
+      </div>
       {owed > 0 ? <p className="bl-owe">You still owe <b>{rm(owed)}</b> across your bills below.</p> : null}
       {msg ? <div className={`adm-msg ${msg.ok ? 'ok' : 'bad'}`} onClick={() => setMsg(null)}>{msg.text}</div> : null}
       {canCreate && !form && !shotForm ? <div className="btnrow" style={{ marginBottom: 14 }}><button className="btn" onClick={() => setForm({ edit: null })}>+ New bill</button><button className="btn" onClick={() => setShotForm(true)}>+ New shots 🥃</button></div> : null}
