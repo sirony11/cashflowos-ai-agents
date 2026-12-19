@@ -182,5 +182,7 @@ export async function setPaid(me: Me, personId: number, paid: boolean): Promise<
   }
   if (paid && p.user_id === me.id && canTell)     // tell the person who paid up front
     await sendMessage(creator!.telegram_id!, `✅ <b>${esc(p.name)}</b> paid you ${rm(amount)}\n🍽️ ${esc(b.title)}\n${settled}/${owing.length} settled\n${APP}/bills?b=${b.id}`).catch(() => {})
+  if (!paid && p.user_id === me.id && canTell)    // they un-clicked Paid: tell the person who paid
+    await sendMessage(creator!.telegram_id!, `↩️ <b>${esc(p.name)}</b> marked <b>unpaid</b> (${rm(amount)})\n🍽️ ${esc(b.title)}\n${settled}/${owing.length} settled\n${APP}/bills?b=${b.id}`).catch(() => {})
   return { ok: true, message: paid ? `${p.name} marked paid (${rm(amount)}). ${settled}/${owing.length} settled.` : `${p.name} marked unpaid.` }
 }
