@@ -19,9 +19,9 @@ export async function updateBillAction(id: number, input: BillInput) { const m =
 export async function deleteBillAction(id: number) { const m = await me(); return done(await deleteBill(m, id), m, 'Deleted bill (555)') }
 export async function setPaidAction(personId: number, paid: boolean) { const m = await me(); return done(await setPaid(m, personId, paid), m, paid ? 'Marked bill paid' : 'Marked bill unpaid') }
 
-import { approveShots, bumpShots, createShotTab, deleteShotTab, setShotsPaid, type ShotInput } from '@/lib/shots'
+import { closeShotTab, bumpShots, createShotTab, deleteShotTab, setShotsPaid, type ShotInput } from '@/lib/shots'
 export async function createShotTabAction(input: ShotInput) { const m = await me(); return done(await createShotTab(m, input), m, 'Opened shots tab (555)') }
 export async function deleteShotTabAction(id: number) { const m = await me(); return done(await deleteShotTab(m, id), m, 'Deleted shots tab (555)') }
 export async function bumpShotsAction(personId: number, delta: number) { const m = await me(); const r = await bumpShots(m, personId, delta); if (r.ok) revalidatePath('/bills'); return r }
-export async function approveShotsAction(personId: number, on: boolean) { const m = await me(); return done(await approveShots(m, personId, on), m, on ? 'Approved shots (555)' : 'Un-approved shots (555)') }
+export async function closeShotTabAction(id: number) { const m = await me(); return done(await closeShotTab(m, id), m, 'Closed shots session (555)') }
 export async function shotsPaidAction(personId: number) { const m = await me(); return done(await setShotsPaid(m, personId), m, 'Marked shots paid (555)') }

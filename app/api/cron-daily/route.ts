@@ -1,4 +1,5 @@
 import { sendTeamDigest } from '@/lib/team-digest'
+import { sweepShotTabs } from '@/lib/shots'
 
 // The daily cron (vercel.json: 01:00 UTC = 9am Malaysia).
 // Sends the team task alerts: overdue / due-soon to officers, leads and admins.
@@ -21,6 +22,7 @@ export async function GET(req: Request) {
     const team = await sendTeamDigest({ dryRun: true, today: forceMonday })
     return Response.json({ ok: true, dry_run: true, team_overdue: team.overdue, messages: team.preview })
   }
+  await sweepShotTabs().catch(() => {})
   const team = await sendTeamDigest()
   return Response.json({ ok: true, team_alerts_sent: team.sent, team_overdue: team.overdue })
 }

@@ -709,3 +709,6 @@ a.home-tile:active, a.dash-tile:active { transform: scale(.97); }
 .bl-stepper b { min-width: 28px; text-align: center; font-size: 18px; }
 .bl-stepper button { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); font-size: 22px; line-height: 1; cursor: pointer; color: inherit; }
 .bl-stepper button:disabled { opacity: .35; cursor: default; }
+
+.bl-card.shots.live { border-left-color: #D93025; box-shadow: 0 0 0 1px rgba(217,48,37,.25); }
+.bl-livepill { color: #D93025; font-weight: 700; font-variant-numeric: tabular-nums; }
