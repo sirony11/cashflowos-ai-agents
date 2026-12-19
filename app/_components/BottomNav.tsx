@@ -8,6 +8,7 @@ export default function BottomNav({ role = 'admin', meId }: { role?: string; meI
   const tabs = [
     { href: '/', label: 'Home', ico: '🏠', active: path === '/' || path === `/team/${meId}` },
     ...(role === 'admin' ? [{ href: '/admin', label: 'Admin', ico: '🛡️', active: path === '/admin' }] : []),
+    { href: '/bills', label: '555', ico: '🧮', active: path === '/bills' },
     { href: '/food', label: 'Food', ico: '🍜', active: path === '/food' },
     { href: '/parking', label: 'Parking', ico: '🅿️', active: path === '/parking' },
     { href: '/break', label: 'Break', ico: '☕', active: path === '/break' },
