@@ -42,7 +42,7 @@ export default function BillsBoard({ me, bills, users, openId, shotTabs, openSho
 
   return (
     <div>
-      <div className="bl-head"><CalcLogo /><div><h1 className="ph" style={{ margin: 0 }}>555</h1><p className="cap" style={{ margin: 0 }}>Split a meal bill, fairly.</p></div></div>
+      <div className="bl-head"><CalcLogo /><div><h1 className="ph" style={{ margin: 0 }}>555</h1></div></div>
       <div className="bl-note">
         <p>🔒 <b>+ New bill</b> — private to the people at that meal. <b>Deleted automatically once everyone has paid</b>, and the person who paid is told.</p>
         <p>🥃 <b>+ New shots</b> — private to the host and the people in it. <b>Live for 45 minutes</b> (the host can close it earlier). Deleted once everyone has settled, with a summary sent to the host.</p>
