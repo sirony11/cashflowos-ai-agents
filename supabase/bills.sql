@@ -21,3 +21,5 @@ alter table bill_extras enable row level security;
 alter table bill_extra_people enable row level security;
 grant all on bills, bill_people, bill_extras, bill_extra_people to service_role;
 grant usage, select on all sequences in schema public to service_role;
+-- where the people at the meal should send their share
+alter table bills add column if not exists pay_to text;

@@ -39,6 +39,7 @@ export default function BillsBoard({ me, bills, users, openId }: { me: { id: num
   return (
     <div>
       <div className="bl-head"><CalcLogo /><div><h1 className="ph" style={{ margin: 0 }}>555</h1><p className="cap" style={{ margin: 0 }}>Split a meal bill, fairly.</p></div></div>
+      <p className="bl-note">🔒 Each bill is private: only the people at that meal can see it. It is <b>deleted automatically once everyone has paid</b>, and the person who paid is told.</p>
       {owed > 0 ? <p className="bl-owe">You still owe <b>{rm(owed)}</b> across your bills below.</p> : null}
       {msg ? <div className={`adm-msg ${msg.ok ? 'ok' : 'bad'}`} onClick={() => setMsg(null)}>{msg.text}</div> : null}
       {canCreate && !form ? <button className="btn" style={{ marginBottom: 14 }} onClick={() => setForm({ edit: null })}>+ New bill</button> : null}
@@ -51,7 +52,7 @@ export default function BillsBoard({ me, bills, users, openId }: { me: { id: num
           const total = b.food_cents + b.extras.reduce((s, x) => s + x.amount_cents, 0)
           const owing = b.people.filter(p => !p.is_payer), settled = owing.filter(p => p.paid_at).length
           const mineLine = b.people.find(p => p.user_id === me.id)
-          const iPaid = b.created_by === me.id, manage = iPaid || me.role === 'admin'
+          const iPaid = b.created_by === me.id, manage = iPaid
           const locked = owing.some(p => p.paid_at)
           return (
             <article key={b.id} className={`bl-card${settled === owing.length && owing.length ? ' done' : ''}`}>
@@ -87,6 +88,7 @@ export default function BillsBoard({ me, bills, users, openId }: { me: { id: num
                       <tfoot><tr><td>Bill total</td><td>{rm(b.food_cents)}</td><td>{rm(b.extras.reduce((s, x) => s + x.amount_cents, 0))}</td><td><b>{rm(total)}</b></td><td /></tr></tfoot>
                     </table>
                   </div>
+                  {b.pay_to ? <p className="bl-payto">🏦 <b>Pay to:</b> {b.pay_to}</p> : null}
                   {b.extras.length ? <p className="cap" style={{ margin: '6px 0 0' }}>Extras: {b.extras.map(x => `${x.label} ${rm(x.amount_cents)} (÷${x.people.length})`).join(' · ')}</p> : null}
                   {manage ? (
                     <div className="btnrow" style={{ marginTop: 10 }}>
@@ -107,7 +109,7 @@ export default function BillsBoard({ me, bills, users, openId }: { me: { id: num
 
 function BillForm({ me, users, edit, pending, onCancel, onSave }: {
   me: { id: number; name: string }; users: U[]; edit: Bill | null; pending: boolean; onCancel: () => void
-  onSave: (v: { title: string; date: string; food: string; people: { userId: number | null; name: string }[]; extras: { label: string; amount: string; who: number[] }[] }) => void
+  onSave: (v: { title: string; date: string; food: string; payTo: string; people: { userId: number | null; name: string }[]; extras: { label: string; amount: string; who: number[] }[] }) => void
 }) {
   const initPeople: Who[] = edit
     ? edit.people.map(p => ({ key: p.user_id != null ? `u${p.user_id}` : `g${uid++}`, userId: p.user_id, name: p.name }))
@@ -120,6 +122,7 @@ function BillForm({ me, users, edit, pending, onCancel, onSave }: {
     uid: uid++, label: x.label, amount: String(x.amount_cents / 100),
     who: x.people.map(pid => initPeople[edit.people.findIndex(p => p.id === pid)]?.key).filter(Boolean),
   })) : [])
+  const [payTo, setPayTo] = useState(edit?.pay_to ?? (typeof window !== 'undefined' ? localStorage.getItem('bill-pay-to') ?? '' : ''))
   const [guest, setGuest] = useState('')
   const [find, setFind] = useState('')
 
@@ -142,7 +145,8 @@ function BillForm({ me, users, edit, pending, onCancel, onSave }: {
   return (
     <form className="adm-panel bl-form" onSubmit={e => {
       e.preventDefault()
-      onSave({ title, date, food, people: people.map(p => ({ userId: p.userId, name: p.name })),
+      try { localStorage.setItem('bill-pay-to', payTo.trim()) } catch {}
+      onSave({ title, date, food, payTo, people: people.map(p => ({ userId: p.userId, name: p.name })),
         extras: extras.map(x => ({ label: x.label, amount: x.amount, who: x.who.map(k => people.findIndex(p => p.key === k)).filter(i => i >= 0) })) })
     }}>
       <h2 className="adm-h2" style={{ margin: 0 }}>{edit ? 'Edit bill' : 'New bill'} <small className="cap">· you paid it first</small></h2>
@@ -151,6 +155,9 @@ function BillForm({ me, users, edit, pending, onCancel, onSave }: {
         <label>Date<input type="date" value={date} onChange={e => setDate(e.target.value)} /></label>
         <label>🍽️ Food total (RM)<input inputMode="decimal" value={food} onChange={e => setFood(e.target.value)} placeholder="shared by everyone" /></label>
       </div>
+
+      <label>🏦 Pay to (account) <input value={payTo} maxLength={200} onChange={e => setPayTo(e.target.value)} placeholder="e.g. Maybank 1234 5678 9012 · Edmund Tay (or DuitNow no.)" /></label>
+      <small className="cap" style={{ marginTop: -6 }}>Sent to the people at this meal in their Telegram message. Remembered for next time.</small>
 
       <span className="food-label">Who shared the meal? ({people.length})</span>
       <input type="search" value={find} onChange={e => setFind(e.target.value)} placeholder="🔍 Find a colleague…" aria-label="Find a colleague" />
@@ -191,7 +198,7 @@ function BillForm({ me, users, edit, pending, onCancel, onSave }: {
           </table>
         </div>
       ) : <p className="cap">Enter the amounts to see each person&apos;s share.</p>}
-      <p className="cap" style={{ margin: 0 }}>Colleagues with Telegram are told their share when you save; guests are not. Add service charge and SST into the amounts.</p>
+      <p className="cap" style={{ margin: 0 }}>Colleagues with Telegram are told their share (and where to pay) when you save; guests are not. Add service charge and SST into the amounts.</p>
       <div className="btnrow">
         <button className="btn" disabled={pending || bad || !title.trim() || !people.length || calc.grand <= 0}>{edit ? 'Save changes' : 'Save & tell everyone'}</button>
         <button type="button" className="btn ghost" onClick={onCancel}>Cancel</button>

@@ -6,9 +6,9 @@ import { todayMY, type Me } from '@/lib/team'
 
 export type BillPerson = { id: number; user_id: number | null; name: string; food_cents: number; extra_cents: number; is_payer: boolean; paid_at: string | null }
 export type BillExtra = { id: number; label: string; amount_cents: number; people: number[] }   // people = bill_people ids
-export type Bill = { id: number; title: string; bill_date: string; created_by: number | null; payer_name: string; food_cents: number; people: BillPerson[]; extras: BillExtra[] }
+export type Bill = { id: number; title: string; bill_date: string; created_by: number | null; payer_name: string; pay_to: string | null; food_cents: number; people: BillPerson[]; extras: BillExtra[] }
 export type BillInput = {
-  title: string; date: string; food: string
+  title: string; date: string; food: string; payTo?: string
   people: { userId: number | null; name: string }[]
   extras: { label: string; amount: string; who: number[] }[]      // who = indexes into people
 }
@@ -34,11 +34,11 @@ export async function getBills(me: Me): Promise<{ bills: Bill[]; users: { id: nu
       id: y.id, label: y.label, amount_cents: y.amount_cents,
       people: ((ep ?? []) as any[]).filter(z => z.extra_id === y.id).map(z => z.person_id as number),
     }))
-    return { id: x.id, title: x.title, bill_date: x.bill_date, created_by: x.created_by, food_cents: x.food_cents,
+    return { id: x.id, title: x.title, bill_date: x.bill_date, created_by: x.created_by, food_cents: x.food_cents, pay_to: x.pay_to ?? null,
       payer_name: users.find(z => z.id === x.created_by)?.name ?? 'Someone', people, extras } as Bill
   })
-  // privacy: the person who paid, the people sharing, and the admin
-  const mine = me.role === 'admin' ? bills : bills.filter(x => x.created_by === me.id || x.people.some(y => y.user_id === me.id))
+  // privacy: ONLY the person who paid and the people at the meal (not even the admin)
+  const mine = bills.filter(x => x.created_by === me.id || x.people.some(y => y.user_id === me.id))
   return { bills: mine, users: users.map(({ id, name }) => ({ id, name })) }
 }
 
@@ -63,7 +63,8 @@ function validate(me: Me, input: BillInput) {
   }
   const calc = computeShares(food, people.length, extras)
   if (calc.grand <= 0) return { error: 'Enter the food total or at least one extra.' }
-  return { title, date, food, people, extras, calc }
+  const payTo = (input.payTo ?? '').trim().slice(0, 200) || null
+  return { title, date, food, people, extras, calc, payTo }
 }
 
 async function write(me: Me, billId: number, v: Exclude<ReturnType<typeof validate>, { error: string }>) {
@@ -102,7 +103,8 @@ async function notifyShares(me: Me, billId: number, title: string, updated: bool
       `<b>Your share: ${rm(v.calc.total[i])}</b>`,
       `• Shared food: ${rm(v.calc.food[i])}`,
       ...(parts.length ? [`• Extras: ${parts.join(', ')}`] : []),
-      `Pay ${esc(me.name)}, then tap Paid: ${APP}/bills?b=${billId}`,
+      ...(v.payTo ? [`🏦 <b>Pay to:</b> ${esc(v.payTo)}`] : [`Pay ${esc(me.name)} directly.`]),
+      `Then tap <b>Paid</b>: ${APP}/bills?b=${billId}`,
     ].join('\n')
     await sendMessage(u.telegram_id, text).then(() => { told++ }).catch(() => { noTelegram++ })
   }))
@@ -116,7 +118,7 @@ export async function createBill(me: Me, input: BillInput): Promise<R> {
   if (me.role === 'viewer') return { ok: false, message: 'Viewers can\'t create bills.' }
   const v = validate(me, input)
   if ('error' in v) return { ok: false, message: v.error! }
-  const { data: bill, error } = await supabase.from('bills').insert({ title: v.title, bill_date: v.date, created_by: me.id, food_cents: v.food }).select('id').single()
+  const { data: bill, error } = await supabase.from('bills').insert({ title: v.title, bill_date: v.date, created_by: me.id, food_cents: v.food, pay_to: v.payTo }).select('id').single()
   if (error || !bill) return { ok: false, message: error?.message ?? 'Could not save the bill.' }
   const err = await write(me, bill.id, v)
   if (err) { await supabase.from('bills').delete().eq('id', bill.id); return { ok: false, message: err } }
@@ -127,7 +129,7 @@ export async function createBill(me: Me, input: BillInput): Promise<R> {
 async function loadOwn(me: Me, billId: number) {
   const { data: b } = await supabase.from('bills').select('id,created_by,title').eq('id', billId).maybeSingle()
   if (!b) return { error: 'That bill no longer exists.' as const }
-  if (b.created_by !== me.id && me.role !== 'admin') return { error: 'Only the person who paid can change this bill.' as const }
+  if (b.created_by !== me.id) return { error: 'Only the person who paid can change this bill.' as const }
   return { bill: b as { id: number; created_by: number | null; title: string } }
 }
 
@@ -139,7 +141,7 @@ export async function updateBill(me: Me, billId: number, input: BillInput): Prom
   const v = validate(me, input); if ('error' in v) return { ok: false, message: v.error! }
   await supabase.from('bill_extras').delete().eq('bill_id', billId)
   await supabase.from('bill_people').delete().eq('bill_id', billId)
-  const { error } = await supabase.from('bills').update({ title: v.title, bill_date: v.date, food_cents: v.food }).eq('id', billId)
+  const { error } = await supabase.from('bills').update({ title: v.title, bill_date: v.date, food_cents: v.food, pay_to: v.payTo }).eq('id', billId)
   if (error) return { ok: false, message: error.message }
   const err = await write(me, billId, v); if (err) return { ok: false, message: err }
   const t = await notifyShares(me, billId, v.title, true, v)
@@ -159,17 +161,24 @@ export async function setPaid(me: Me, personId: number, paid: boolean): Promise<
   const { data: b } = await supabase.from('bills').select('id,title,created_by').eq('id', p.bill_id).maybeSingle()
   if (!b) return { ok: false, message: 'That bill no longer exists.' }
   const isPayer = b.created_by === me.id
-  if (!(p.user_id === me.id || isPayer || me.role === 'admin')) return { ok: false, message: 'You can only mark your own share.' }
+  if (!(p.user_id === me.id || isPayer)) return { ok: false, message: 'You can only mark your own share.' }
   if (p.is_payer) return { ok: false, message: `${p.name} paid the bill, so there is nothing to settle.` }
   const { error } = await supabase.from('bill_people').update({ paid_at: paid ? new Date().toISOString() : null }).eq('id', personId)
   if (error) return { ok: false, message: error.message }
-  const { data: all } = await supabase.from('bill_people').select('paid_at,is_payer').eq('bill_id', b.id)
+  const { data: all } = await supabase.from('bill_people').select('paid_at,is_payer,food_cents,extra_cents').eq('bill_id', b.id)
   const owing = (all ?? []).filter((x: any) => !x.is_payer), settled = owing.filter((x: any) => x.paid_at).length
   const amount = p.food_cents + p.extra_cents
-  if (paid && p.user_id === me.id && b.created_by && b.created_by !== me.id) {     // tell the person who paid up front
-    const { data: c } = await supabase.from('app_users').select('telegram_id,status').eq('id', b.created_by).maybeSingle()
-    if (c?.telegram_id && c.status === 'active')
-      await sendMessage(c.telegram_id, `✅ <b>${esc(p.name)}</b> paid you ${rm(amount)}\n🍽️ ${esc(b.title)}\n${settled}/${owing.length} settled${settled === owing.length ? ' — everyone has paid 🎉' : ''}\n${APP}/bills?b=${b.id}`).catch(() => {})
+  const everyone = paid && owing.length > 0 && settled === owing.length
+  const grand = (all ?? []).reduce((t: number, x: any) => t + x.food_cents + x.extra_cents, 0)
+  const creator = b.created_by && b.created_by !== me.id
+    ? (await supabase.from('app_users').select('telegram_id,status').eq('id', b.created_by).maybeSingle()).data : null
+  const canTell = !!(creator?.telegram_id && creator.status === 'active')
+  if (everyone) {                       // all settled → tell the payer, then delete the bill (it is private and no longer needed)
+    if (canTell) await sendMessage(creator!.telegram_id!, `🎉 <b>Everyone has paid</b> — ${esc(b.title)}\n${esc(p.name)} was the last (${rm(amount)}). Total ${rm(grand)} is all settled.\nThe bill has been deleted.`).catch(() => {})
+    await supabase.from('bills').delete().eq('id', b.id)
+    return { ok: true, message: `${p.name} paid (${rm(amount)}). Everyone has paid — "${b.title}" has been deleted. 🎉` }
   }
+  if (paid && p.user_id === me.id && canTell)     // tell the person who paid up front
+    await sendMessage(creator!.telegram_id!, `✅ <b>${esc(p.name)}</b> paid you ${rm(amount)}\n🍽️ ${esc(b.title)}\n${settled}/${owing.length} settled\n${APP}/bills?b=${b.id}`).catch(() => {})
   return { ok: true, message: paid ? `${p.name} marked paid (${rm(amount)}). ${settled}/${owing.length} settled.` : `${p.name} marked unpaid.` }
 }
