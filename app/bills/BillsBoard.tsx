@@ -3,6 +3,8 @@ import { useState, useTransition } from 'react'
 import { computeShares, rm, toCents } from '@/lib/bill-math'
 import { createBillAction, deleteBillAction, setPaidAction, updateBillAction } from './actions'
 import type { Bill } from '@/lib/bills'
+import type { ShotTab } from '@/lib/shots'
+import { ShotForm, ShotList } from './Shots'
 
 type U = { id: number; name: string }
 type Who = { key: string; userId: number | null; name: string }
@@ -25,9 +27,10 @@ let uid = 1
 const today = () => new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10)
 const guestKey = (n: string) => 'g' + n.trim().toLowerCase()
 
-export default function BillsBoard({ me, bills, users, openId }: { me: { id: number; name: string; role: string }; bills: Bill[]; users: U[]; openId: number | null }) {
+export default function BillsBoard({ me, bills, users, openId, shotTabs, openShotId }: { me: { id: number; name: string; role: string }; bills: Bill[]; users: U[]; openId: number | null; shotTabs: ShotTab[]; openShotId: number | null }) {
   const [form, setForm] = useState<{ edit: Bill | null } | null>(null)
   const [open, setOpen] = useState<number | null>(openId)
+  const [shotForm, setShotForm] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [pending, start] = useTransition()
   const canCreate = me.role !== 'viewer'
@@ -40,14 +43,16 @@ export default function BillsBoard({ me, bills, users, openId }: { me: { id: num
   return (
     <div>
       <div className="bl-head"><CalcLogo /><div><h1 className="ph" style={{ margin: 0 }}>555</h1><p className="cap" style={{ margin: 0 }}>Split a meal bill, fairly.</p></div></div>
-      <p className="bl-note">🔒 Each bill is private: only the people at that meal can see it. It is <b>deleted automatically once everyone has paid</b>, and the person who paid is told.</p>
+      <p className="bl-note">🔒 Each bill is private: only the people at that meal can see it. It is <b>deleted automatically once everyone has paid</b>, and the person who paid is told (with a summary for shots).</p>
       {owed > 0 ? <p className="bl-owe">You still owe <b>{rm(owed)}</b> across your bills below.</p> : null}
       {msg ? <div className={`adm-msg ${msg.ok ? 'ok' : 'bad'}`} onClick={() => setMsg(null)}>{msg.text}</div> : null}
-      {canCreate && !form ? <button className="btn" style={{ marginBottom: 14 }} onClick={() => setForm({ edit: null })}>+ New bill</button> : null}
+      {canCreate && !form && !shotForm ? <div className="btnrow" style={{ marginBottom: 14 }}><button className="btn" onClick={() => setForm({ edit: null })}>+ New bill</button><button className="btn" onClick={() => setShotForm(true)}>🥃 + New shots</button></div> : null}
+      {shotForm ? <ShotForm me={me} users={users} pending={pending} run={run} onClose={() => setShotForm(false)} /> : null}
+      <ShotList me={me} tabs={shotTabs} pending={pending} run={run} openId={openShotId} />
       {form ? <BillForm key={form.edit?.id ?? 'new'} me={me} users={users} edit={form.edit} pending={pending} onCancel={() => setForm(null)}
         onSave={input => run(() => form.edit ? updateBillAction(form.edit.id, input) : createBillAction(input), () => setForm(null))} /> : null}
 
-      {bills.length === 0 && !form ? <p className="cap">No bills yet. When you pay for a team meal, tap <b>+ New bill</b>.</p> : null}
+      {bills.length === 0 && shotTabs.length === 0 && !form && !shotForm ? <p className="cap">No bills yet. When you pay for a team meal, tap <b>+ New bill</b>, or <b>🥃 + New shots</b> for a drinks tab.</p> : null}
       <div className="bl-list">
         {bills.map(b => {
           const calc = computeShares(0, b.people.length, b.receipts.map(r => ({ cents: r.amount_cents, who: r.people.map(pid => b.people.findIndex(p => p.id === pid)) })))

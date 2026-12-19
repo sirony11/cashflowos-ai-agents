@@ -698,3 +698,14 @@ a.home-tile:active, a.dash-tile:active { transform: scale(.97); }
 .bl-payto { margin: 8px 0 0; padding: 8px 12px; border-radius: var(--r-8); background: rgba(124,111,224,.1); overflow-wrap: anywhere; }
 .bl-receipt { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--line-2); border-left: 5px solid #F3A712; border-radius: var(--r-13); background: var(--paper-2); }
 .bl-rno { font-size: 15px; }
+
+.bl-card.shots { border-left: 5px solid #B8741A; }
+.bl-shotrow { display: grid; grid-template-columns: 1fr auto auto; gap: 6px 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line-2); }
+.bl-shotrow.me { background: rgba(243,167,18,.08); }
+.bl-shotname { font-weight: 600; overflow-wrap: anywhere; }
+.bl-shotamt { font-weight: 700; text-align: right; }
+.bl-shotact { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+.bl-stepper { display: inline-flex; align-items: center; gap: 10px; }
+.bl-stepper b { min-width: 28px; text-align: center; font-size: 18px; }
+.bl-stepper button { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); font-size: 22px; line-height: 1; cursor: pointer; color: inherit; }
+.bl-stepper button:disabled { opacity: .35; cursor: default; }
