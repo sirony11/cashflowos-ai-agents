@@ -2,12 +2,11 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
-// The phone bottom bar (shown ≤768px): Team, My tasks, Admin (admins), Profile.
+// The phone bottom bar (shown ≤768px): Home, Admin (admins), Food, Parking, Break, Profile.
 export default function BottomNav({ role = 'admin', meId }: { role?: string; meId?: number }) {
   const path = usePathname()
   const tabs = [
     { href: '/', label: 'Home', ico: '🏠', active: path === '/' || path === `/team/${meId}` },
-    { href: '/team', label: 'Team', ico: '👥', active: path === '/team' },
     ...(role === 'admin' ? [{ href: '/admin', label: 'Admin', ico: '🛡️', active: path === '/admin' }] : []),
     { href: '/food', label: 'Food', ico: '🍜', active: path === '/food' },
     { href: '/parking', label: 'Parking', ico: '🅿️', active: path === '/parking' },

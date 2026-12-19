@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { getCurrentUser } from '@/lib/auth'
 import Avatar from '@/app/_components/Avatar'
-import { getMe, getTaskTypes, getTeams, taskTiming, tasksFor, visibleMembers, type Member, type Task } from '@/lib/team'
+import { getMe, getTaskTypes, getTeams, taskTiming, tasksFor, teamHeads, visibleMembers, type Member, type Task } from '@/lib/team'
 import { myNotes } from '@/lib/notes'
 import Dashboard from '@/app/_dash/Dashboard'
 
@@ -66,8 +66,16 @@ export default async function Home() {
   const scope = me.role === 'admin' ? 'All teams' : me.is_lead ? 'You and your team' : 'Your tasks'
   const dash = <Dashboard name={me.name} scope={scope} tasks={all} members={members} types={types} notes={notes} myId={me.id} />
 
+  // Everyone but the Team Head (and viewers) can give the Team Head a task; the Team page that used to hold this link is gone.
+  const heads = me.role !== 'admin' && me.role !== 'viewer' ? await teamHeads() : []
+  const giveHead = heads.length ? (
+    <p className="cap" style={{ margin: '16px 0 0' }}>
+      📥 {heads.map((h, i) => <span key={h.id}>{i ? ', ' : ''}<Link href={`/team/${h.id}`}>Give {h.name} a task</Link></span>)} <span>(Team Head — you see only what you add)</span>
+    </p>
+  ) : null
+
   // Officers (and viewers): just the dashboard of their own tasks.
-  if (me.role !== 'admin' && !me.is_lead) return dash
+  if (me.role !== 'admin' && !me.is_lead) return <div>{dash}{giveHead}</div>
   const of = (id: number) => count(tasks.filter(t => t.assignee_id === id))
 
   // ---- Team lead: their officers ----
@@ -78,6 +86,7 @@ export default async function Home() {
     return (
       <div>
         {dash}
+        {giveHead}
         <h2 className="ph" style={{ marginTop: 28 }}>My team</h2>
         <p className="cap">Your officers&apos; tasks. Coming due = due within {COMING_DAYS} days.</p>
         <Tiles c={sum(rows.map(r => r.c))} />

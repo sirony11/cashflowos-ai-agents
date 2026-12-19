@@ -18,14 +18,12 @@ export function accountTabs(role: string) {
 export default function Nav({ role = 'admin', people = [] }: { role?: string; people?: TeamNav }) {
   const path = usePathname()
   const totalLate = people.reduce((n, g) => n + g.members.reduce((m, x) => m + x.overdue, 0), 0)
-  const onTeamHome = path === '/team'
   return (
     <nav className="nav">
       <div className="nav-group">
         <p className="nav-label">Team</p>
-        <Link href="/" className={path === '/' ? 'active' : ''}><span>Home</span></Link>
-        <Link href="/team" className={onTeamHome ? 'active' : ''}>
-          <span>Team overview</span>
+        <Link href="/" className={path === '/' ? 'active' : ''}>
+          <span>Home</span>
           {totalLate ? <span className="nav-badge late" aria-label={`${totalLate} overdue`}>{totalLate}</span> : null}
         </Link>
         {people.map(g => (
