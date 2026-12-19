@@ -5,12 +5,14 @@ import { computeShares, rm, toCents } from '@/lib/bill-math'
 import { todayMY, type Me } from '@/lib/team'
 
 export type BillPerson = { id: number; user_id: number | null; name: string; food_cents: number; extra_cents: number; is_payer: boolean; paid_at: string | null }
-export type BillExtra = { id: number; label: string; amount_cents: number; people: number[] }   // people = bill_people ids
-export type Bill = { id: number; title: string; bill_date: string; created_by: number | null; payer_name: string; pay_to: string | null; food_cents: number; people: BillPerson[]; extras: BillExtra[] }
+// A receipt is stored in bill_extras. Each receipt is shared equally by its own people (bill_people ids).
+export type BillReceipt = { id: number; label: string; amount_cents: number; people: number[] }
+export const MAX_RECEIPTS = 3
+export type Bill = { id: number; title: string; bill_date: string; created_by: number | null; payer_name: string; pay_to: string | null; people: BillPerson[]; receipts: BillReceipt[] }
 export type BillInput = {
-  title: string; date: string; food: string; payTo?: string
+  title: string; date: string; payTo?: string
   people: { userId: number | null; name: string }[]
-  extras: { label: string; amount: string; who: number[] }[]      // who = indexes into people
+  receipts: { label: string; amount: string; who: number[] }[]      // who = indexes into people
 }
 type R = { ok: boolean; message: string; id?: number }
 
@@ -34,8 +36,8 @@ export async function getBills(me: Me): Promise<{ bills: Bill[]; users: { id: nu
       id: y.id, label: y.label, amount_cents: y.amount_cents,
       people: ((ep ?? []) as any[]).filter(z => z.extra_id === y.id).map(z => z.person_id as number),
     }))
-    return { id: x.id, title: x.title, bill_date: x.bill_date, created_by: x.created_by, food_cents: x.food_cents, pay_to: x.pay_to ?? null,
-      payer_name: users.find(z => z.id === x.created_by)?.name ?? 'Someone', people, extras } as Bill
+    return { id: x.id, title: x.title, bill_date: x.bill_date, created_by: x.created_by, pay_to: x.pay_to ?? null,
+      payer_name: users.find(z => z.id === x.created_by)?.name ?? 'Someone', people, receipts: extras } as Bill
   })
   // privacy: ONLY the person who paid and the people at the meal (not even the admin)
   const mine = bills.filter(x => x.created_by === me.id || x.people.some(y => y.user_id === me.id))
@@ -46,31 +48,32 @@ function validate(me: Me, input: BillInput) {
   const title = (input.title ?? '').trim()
   if (!title || title.length > 80) return { error: 'Describe the meal (restaurant or dish, up to 80 characters).' }
   const date = DAY.test(input.date) ? input.date : todayMY()
-  const food = input.food.trim() ? toCents(input.food) : 0
-  if (food === null) return { error: 'The food total must be an amount like 245.50.' }
   const people = input.people.map(p => ({ userId: p.userId ?? null, name: p.name.trim().slice(0, 40) })).filter(p => p.name)
   if (people.length < 1 || people.length > 40) return { error: 'Choose who shared the meal (1 to 40 people).' }
   const ids = people.filter(p => p.userId != null).map(p => p.userId)
   if (new Set(ids).size !== ids.length) return { error: 'Someone is listed twice.' }
+  if (!input.receipts.length || input.receipts.length > MAX_RECEIPTS) return { error: `Add 1 to ${MAX_RECEIPTS} receipts.` }
   const extras: { label: string; cents: number; who: number[] }[] = []
-  for (const x of input.extras) {
-    if (!x.label.trim() && !x.amount.trim()) continue
+  for (const [i, x] of input.receipts.entries()) {
     const cents = toCents(x.amount)
-    if (!x.label.trim() || cents === null || cents <= 0) return { error: 'Each extra needs a name and an amount, e.g. Whisky 600.' }
-    const who = [...new Set(x.who)].filter(i => Number.isInteger(i) && i >= 0 && i < people.length)
-    if (!who.length) return { error: `Pick who shares "${x.label.trim()}".` }
-    extras.push({ label: x.label.trim().slice(0, 40), cents, who })
+    if (cents === null || cents <= 0) return { error: `Receipt ${i + 1}: enter the amount, e.g. 245.50.` }
+    const who = [...new Set(x.who)].filter(k => Number.isInteger(k) && k >= 0 && k < people.length)
+    if (!who.length) return { error: `Receipt ${i + 1}: choose who shared it.` }
+    extras.push({ label: (x.label.trim() || `Receipt ${i + 1}`).slice(0, 40), cents, who })
   }
-  const calc = computeShares(food, people.length, extras)
-  if (calc.grand <= 0) return { error: 'Enter the food total or at least one extra.' }
+  const calc = computeShares(0, people.length, extras)
+  if (calc.grand <= 0) return { error: 'Enter at least one receipt.' }
+  const food = 0
   const payTo = (input.payTo ?? '').trim().slice(0, 200) || null
+  const everyone = new Set(extras.flatMap(x => x.who))
+  if (everyone.size !== people.length) return { error: 'Someone is on the list but not on any receipt. Remove them or add them to a receipt.' }
   return { title, date, food, people, extras, calc, payTo }
 }
 
 async function write(me: Me, billId: number, v: Exclude<ReturnType<typeof validate>, { error: string }>) {
   const { people, extras, calc } = v
   const rows = people.map((p, i) => ({
-    bill_id: billId, user_id: p.userId, name: p.name, food_cents: calc.food[i], extra_cents: calc.extra[i],
+    bill_id: billId, user_id: p.userId, name: p.name, food_cents: 0, extra_cents: calc.total[i],   // extra_cents = everything this person owes (food_cents kept at 0)
     is_payer: p.userId === me.id, paid_at: p.userId === me.id ? new Date().toISOString() : null,   // the payer has already paid
   }))
   const { data: pp, error } = await supabase.from('bill_people').insert(rows).select('id').order('id')
@@ -95,14 +98,13 @@ async function notifyShares(me: Me, billId: number, title: string, updated: bool
     if (p.userId == null || p.userId === me.id) return
     const u = tg.get(p.userId)
     if (!u?.telegram_id || u.status !== 'active') { noTelegram++; return }
-    const parts = v.extras.map((x, k) => v.calc.byExtra[k][i] > 0 ? `${esc(x.label)} ${rm(v.calc.byExtra[k][i])}` : '').filter(Boolean)
+    const lines = v.extras.map((x, k) => v.calc.byExtra[k][i] > 0 ? `• ${esc(x.label)} (÷${x.who.length}): ${rm(v.calc.byExtra[k][i])}` : '').filter(Boolean)
     const text = [
       `🧮 <b>555 — ${updated ? 'bill updated' : 'you are sharing a bill'}</b>`,
       `🍽️ ${esc(v.title)} (${v.date})`,
       `${esc(me.name)} paid ${rm(v.calc.grand)} first.`,
       `<b>Your share: ${rm(v.calc.total[i])}</b>`,
-      `• Shared food: ${rm(v.calc.food[i])}`,
-      ...(parts.length ? [`• Extras: ${parts.join(', ')}`] : []),
+      ...lines,
       ...(v.payTo ? [`🏦 <b>Pay to:</b> ${esc(v.payTo)}`] : [`Pay ${esc(me.name)} directly.`]),
       `Then tap <b>Paid</b>: ${APP}/bills?b=${billId}`,
     ].join('\n')
