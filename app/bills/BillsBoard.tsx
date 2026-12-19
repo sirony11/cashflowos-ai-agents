@@ -46,13 +46,13 @@ export default function BillsBoard({ me, bills, users, openId, shotTabs, openSho
       <p className="bl-note">🔒 Each bill is private: only the people at that meal can see it. It is <b>deleted automatically once everyone has paid</b>, and the person who paid is told (with a summary for shots).</p>
       {owed > 0 ? <p className="bl-owe">You still owe <b>{rm(owed)}</b> across your bills below.</p> : null}
       {msg ? <div className={`adm-msg ${msg.ok ? 'ok' : 'bad'}`} onClick={() => setMsg(null)}>{msg.text}</div> : null}
-      {canCreate && !form && !shotForm ? <div className="btnrow" style={{ marginBottom: 14 }}><button className="btn" onClick={() => setForm({ edit: null })}>+ New bill</button><button className="btn" onClick={() => setShotForm(true)}>🥃 + New shots</button></div> : null}
+      {canCreate && !form && !shotForm ? <div className="btnrow" style={{ marginBottom: 14 }}><button className="btn" onClick={() => setForm({ edit: null })}>+ New bill</button><button className="btn" onClick={() => setShotForm(true)}>+ New shots 🥃</button></div> : null}
       {shotForm ? <ShotForm me={me} users={users} pending={pending} run={run} onClose={() => setShotForm(false)} /> : null}
       <ShotList me={me} tabs={shotTabs} pending={pending} run={run} openId={openShotId} />
       {form ? <BillForm key={form.edit?.id ?? 'new'} me={me} users={users} edit={form.edit} pending={pending} onCancel={() => setForm(null)}
         onSave={input => run(() => form.edit ? updateBillAction(form.edit.id, input) : createBillAction(input), () => setForm(null))} /> : null}
 
-      {bills.length === 0 && shotTabs.length === 0 && !form && !shotForm ? <p className="cap">No bills yet. When you pay for a team meal, tap <b>+ New bill</b>, or <b>🥃 + New shots</b> for a drinks tab.</p> : null}
+      {bills.length === 0 && shotTabs.length === 0 && !form && !shotForm ? <p className="cap">No bills yet. When you pay for a team meal, tap <b>+ New bill</b>, or <b>+ New shots 🥃</b> for a drinks tab.</p> : null}
       <div className="bl-list">
         {bills.map(b => {
           const calc = computeShares(0, b.people.length, b.receipts.map(r => ({ cents: r.amount_cents, who: r.people.map(pid => b.people.findIndex(p => p.id === pid)) })))
