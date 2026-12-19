@@ -184,5 +184,10 @@ export async function setPaid(me: Me, personId: number, paid: boolean): Promise<
     await sendMessage(creator!.telegram_id!, `✅ <b>${esc(p.name)}</b> paid you ${rm(amount)}\n🍽️ ${esc(b.title)}\n${settled}/${owing.length} settled\n${APP}/bills?b=${b.id}`).catch(() => {})
   if (!paid && p.user_id === me.id && canTell)    // they un-clicked Paid: tell the person who paid
     await sendMessage(creator!.telegram_id!, `↩️ <b>${esc(p.name)}</b> marked <b>unpaid</b> (${rm(amount)})\n🍽️ ${esc(b.title)}\n${settled}/${owing.length} settled\n${APP}/bills?b=${b.id}`).catch(() => {})
+  if (!paid && isPayer && p.user_id && p.user_id !== me.id) {   // the payer un-ticked them: tell that person
+    const { data: u } = await supabase.from('app_users').select('telegram_id,status').eq('id', p.user_id).maybeSingle()
+    if (u?.telegram_id && u.status === 'active')
+      await sendMessage(u.telegram_id, `↩️ <b>${esc(me.name)}</b> marked your share <b>unpaid</b> (${rm(amount)})\n🍽️ ${esc(b.title)}\nIf you have already paid, check with ${esc(me.name)}.\n${APP}/bills?b=${b.id}`).catch(() => {})
+  }
   return { ok: true, message: paid ? `${p.name} marked paid (${rm(amount)}). ${settled}/${owing.length} settled.` : `${p.name} marked unpaid.` }
 }
