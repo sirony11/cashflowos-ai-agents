@@ -31,7 +31,7 @@ export default function ResearchBoard() {
             <a className="btn" href={`/research/report?state=${encodeURIComponent(r.state)}&comp=${r.comp.key}`}>⬇ Download Word report</a>
           </div>
 
-          <ul className="rs-points">{r.takeaways.map((t, i) => <li key={i}>{t}</li>)}</ul>
+          <ul className="rs-points">{r.takeaways.map((t, i) => <li key={i}>{t.text}{t.sub ? <ul className="rs-sub">{t.sub.map((y, k) => <li key={k}>{y}</li>)}</ul> : null}</li>)}</ul>
 
           <h3 className="rs-h">1 · Overhang in {r.state}</h3>
           <div style={{ overflowX: 'auto' }}>
@@ -65,8 +65,6 @@ export default function ResearchBoard() {
           <h3 className="rs-h">3 · Which component is the overhang mainly?</h3>
           <ul className="rs-points">
             <li><b>{r.state}:</b> {r.main.byUnits ? `${r.main.byUnits.label} by units (${fmt(r.main.byUnits.c26)})` : 'no overhang recorded'}{r.main.byValue ? `; ${r.main.byValue.label} by value (${rmm(r.main.byValue.v26)})` : ''}.</li>
-            <li><b>Malaysia, by units:</b> {r.main.natByUnits}.</li>
-            <li><b>Malaysia, by value:</b> {r.main.natByValue}.</li>
           </ul>
           {r.comp.sector === 'residential' ? (
             <>

@@ -39,8 +39,8 @@ export type Report = {
   lines: SectorLine[]; allUnits: number; allValue: number
   top3: TopLine[]; myRank: number | null; myLine: TopLine | null
   natUnits: number; natValue: number | null
-  main: { byUnits: SectorLine | null; byValue: SectorLine | null; natByUnits: string; natByValue: string }
-  takeaways: string[]
+  main: { byUnits: SectorLine | null; byValue: SectorLine | null }
+  takeaways: { text: string; sub?: string[] }[]
 }
 
 export function buildReport(state: string, compKey: CompKey): Report | null {
@@ -59,25 +59,20 @@ export function buildReport(state: string, compKey: CompKey): Report | null {
   const top3 = ranked.slice(0, 3).map(toTop)
   const myIdx = ranked.indexOf(state as (typeof STATES)[number])
   const myLine = d[state].c26 > 0 ? toTop(state, myIdx) : null
-  const natSectors = SECTORS.map(s => ({ label: s.label, c: DATA[s.key][NATIONAL].c26, v: DATA[s.key][NATIONAL].v26 ?? 0 }))
-  const nu = [...natSectors].sort((a, b) => b.c - a.c), nv = [...natSectors].sort((a, b) => b.v - a.v)
   const active = lines.filter(l => l.c26 > 0)
   const byUnits = [...active].sort((a, b) => b.c26 - a.c26)[0] ?? null
   const byValue = [...active].sort((a, b) => (b.v26 ?? 0) - (a.v26 ?? 0))[0] ?? null
-  const main = { byUnits, byValue,
-    natByUnits: `${nu[0].label} (${fmt(nu[0].c)} units), then ${nu[1].label} (${fmt(nu[1].c)})`,
-    natByValue: `${nv[0].label} (${rmm(nv[0].v)}), then ${nv[1].label} (${rmm(nv[1].v)})` }
+  const main = { byUnits, byValue }
 
-  const t: string[] = []
+  const t: { text: string; sub?: string[] }[] = []
   const me = lines.find(l => l.key === comp.sector)!
   const cl = comp.sector === 'residential' ? 'residential' : comp.label.toLowerCase()
-  if (me.c26 === 0) t.push(`${state} reports no unsold completed ${comp.sector === 'residential' ? 'residential' : comp.label.toLowerCase()} units in H1 2026 (H1 2025: ${fmt(me.c25)}).`)
-  else t.push(`${state} has ${fmt(me.c26)} unsold completed ${cl} units worth ${rmm(me.v26)} — ${me.natShare} of the national ${fmt(nat.c26)} units, ranked #${me.rank} of 16. That is ${me.change === '–' ? 'unchanged' : me.change.startsWith('-') ? 'down ' + me.change.slice(1) : me.change === 'new' ? 'new since H1 2025' : 'up ' + me.change.slice(1)} on H1 2025 (${fmt(me.c25)} units).`)
-  if (comp.key === 'landed' || comp.key === 'highrise') t.push(`Note: NAPIC does not publish landed vs high-rise by state, so the ${state} figures are all residential together (national split below).`)
-  t.push(`Top 3 states nationally for ${comp.sector === 'residential' ? 'residential' : comp.label.toLowerCase()} overhang: ${top3.map(x => `${x.state} (${fmt(x.c26)} units, ${x.natShare})`).join('; ')}.`)
-  if (byUnits) t.push(`In ${state}, overhang is mainly ${byUnits.label.toLowerCase()} by units (${fmt(byUnits.c26)} of ${fmt(allUnits)} units across all property types)${byValue && byValue.key !== byUnits.key ? `, and ${byValue.label.toLowerCase()} by value (${rmm(byValue.v26)})` : ''}.`)
-  t.push(`Nationally, overhang is mainly ${main.natByUnits} by units; by value: ${main.natByValue}.`)
-  if (comp.sector === 'residential') t.push(`Nationally the unsold completed residential stock is ${RES_MIX.condoApt.pct}% condominium & apartment (high-rise, ${fmt(RES_MIX.condoApt.units)} units) and ${RES_MIX.landed.pct}% landed (${fmt(RES_MIX.landed.units)} units: terrace ${fmt(RES_MIX.terrace.units)}, semi-detached ${fmt(RES_MIX.semiD.units)}, cluster ${fmt(RES_MIX.cluster.units)}); ${RES_MIX.other.pct}% is other types.`)
+  if (me.c26 === 0) t.push({ text: `${state} reports no unsold completed ${comp.sector === 'residential' ? 'residential' : comp.label.toLowerCase()} units in H1 2026 (H1 2025: ${fmt(me.c25)}).` })
+  else t.push({ text: `${state} has ${fmt(me.c26)} unsold completed ${cl} units worth ${rmm(me.v26)} — ${me.natShare} of the national ${fmt(nat.c26)} units, ranked #${me.rank} of 16. That is ${me.change === '–' ? 'unchanged' : me.change.startsWith('-') ? 'down ' + me.change.slice(1) : me.change === 'new' ? 'new since H1 2025' : 'up ' + me.change.slice(1)} on H1 2025 (${fmt(me.c25)} units).` })
+  if (comp.key === 'landed' || comp.key === 'highrise') t.push({ text: `Note: NAPIC does not publish landed vs high-rise by state, so the ${state} figures are all residential together (national split below).` })
+  t.push({ text: `Top 3 states nationally for ${comp.sector === 'residential' ? 'residential' : comp.label.toLowerCase()} overhang: ${top3.map(x => `${x.state} (${fmt(x.c26)} units, ${x.natShare})`).join('; ')}.` })
+  if (byUnits) t.push({ text: `In ${state}, overhang is mainly ${byUnits.label.toLowerCase()} by units (${fmt(byUnits.c26)} of ${fmt(allUnits)} units across all property types)${byValue && byValue.key !== byUnits.key ? `, and ${byValue.label.toLowerCase()} by value (${rmm(byValue.v26)})` : ''}. Breakdown by type:`,
+    sub: [...active].sort((a, b) => b.c26 - a.c26).map(l => `${l.label}: ${fmt(l.c26)} units (${share(l.c26, allUnits)} of the state), ${rmm(l.v26)}`) })
   return { state, comp, period: SOURCE.period, lines, allUnits, allValue, top3, myRank: myLine ? myLine.rank : null, myLine, natUnits: nat.c26, natValue: nat.v26, main, takeaways: t }
 }
 
@@ -101,7 +96,7 @@ export function reportHtml(r: Report): string {
 <h1 style="color:#1F3A5F;margin-bottom:2px">Overhang Quick Report — ${e(r.state)}</h1>
 <p style="margin:0;color:#555">Component: <b>${e(r.comp.label)}</b>${r.comp.note ? ` (${e(r.comp.note)})` : ''} · Period: ${r.period} · Source: ${e(SOURCE.publisher)}, ${e(SOURCE.title)}</p>
 <p style="font-size:10pt;color:#555">Overhang = completed units (CCC issued) still unsold more than 9 months after launch. Figures are NAPIC&#39;s unsold completed units; values in RM.</p>
-<h2 ${hs}>Key points</h2><ul>${r.takeaways.map(x => `<li>${e(x)}</li>`).join('')}</ul>
+<h2 ${hs}>Key points</h2><ul>${r.takeaways.map(x => `<li>${e(x.text)}${x.sub ? `<ul>${x.sub.map(y => `<li>${e(y)}</li>`).join('')}</ul>` : ''}</li>`).join('')}</ul>
 <h2 ${hs}>1. Overhang in ${e(r.state)} (all property types)</h2>
 <table style="border-collapse:collapse"><tr><th ${th}>Property type</th><th ${th}>H1 2025 units</th><th ${th}>H1 2026 units</th><th ${th}>Change</th><th ${th}>Value H1 2026</th><th ${th}>Share of Malaysia</th><th ${th}>Rank of 16</th></tr>
 ${r.lines.map(a).join('')}
@@ -112,7 +107,7 @@ ${r.top3.map(t).join('')}${r.myLine && r.myRank! > 3 ? t(r.myLine) : ''}</table>
 <p style="font-size:10pt;color:#555">Malaysia total: ${fmt(r.natUnits)} units, ${rmm(r.natValue)}.${r.myLine && r.myRank! > 3 ? ` ${e(r.state)} shown for comparison (rank ${r.myRank}).` : ''}</p>
 <h2 ${hs}>3. Which component is the overhang mainly?</h2>
 <ul><li>In ${e(r.state)}: ${r.main.byUnits ? `${e(r.main.byUnits.label)} is the largest by units (${fmt(r.main.byUnits.c26)})` : 'no overhang recorded'}${r.main.byValue ? `; ${e(r.main.byValue.label)} is the largest by value (${rmm(r.main.byValue.v26)})` : ''}.</li>
-<li>Malaysia — by units: ${e(r.main.natByUnits)}.</li><li>Malaysia — by value: ${e(r.main.natByValue)}.</li></ul>
+</ul>
 ${mix}
 <p style="font-size:9pt;color:#777;margin-top:16px">Prepared from NAPIC data (${e(SOURCE.url)}). For credit-paper use, check against the original NAPIC report. Totals may not add due to rounding.</p>
 </body></html>`

@@ -722,3 +722,5 @@ a.home-tile:active, a.dash-tile:active { transform: scale(.97); }
 .rs-tbl td, .rs-tbl th { white-space: nowrap; }
 .rs-tbl td:first-child { white-space: normal; }
 .rs-warn { margin: 0; padding: 8px 12px; border-radius: var(--r-8); background: rgba(243,167,18,.14); font-size: 13px; }
+
+.rs-sub { margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; }
