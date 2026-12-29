@@ -36,15 +36,15 @@ export default function ResearchBoard() {
           <h3 className="rs-h">1 · Overhang in {r.state}</h3>
           <div style={{ overflowX: 'auto' }}>
             <table className="bl-tbl rs-tbl">
-              <thead><tr><th>Property type</th><th>H1 2025</th><th>H1 2026</th><th>Change</th><th>Value</th><th>% of Malaysia</th><th>Rank /16</th></tr></thead>
+              <thead><tr><th>Property type</th><th>H1 2025</th><th>H1 2026</th><th>Change</th><th>Value</th><th>% of Malaysia</th></tr></thead>
               <tbody>
                 {r.lines.map(l => (
                   <tr key={l.key} className={l.key === r.comp.sector ? 'me' : ''}>
-                    <td>{l.label}</td><td>{fmt(l.c25)}</td><td><b>{fmt(l.c26)}</b></td><td>{l.change}</td><td>{rmm(l.v26)}</td><td>{l.natShare}</td><td>{l.rank ?? '–'}</td>
+                    <td>{l.label}</td><td>{fmt(l.c25)}</td><td><b>{fmt(l.c26)}</b></td><td>{l.change}</td><td>{rmm(l.v26)}</td><td>{l.natShare}</td>
                   </tr>
                 ))}
               </tbody>
-              <tfoot><tr><td>All types</td><td></td><td><b>{fmt(r.allUnits)}</b></td><td></td><td><b>{rmm(r.allValue)}</b></td><td></td><td></td></tr></tfoot>
+              <tfoot><tr><td>All types</td><td></td><td><b>{fmt(r.allUnits)}</b></td><td></td><td><b>{rmm(r.allValue)}</b></td><td></td></tr></tfoot>
             </table>
           </div>
           <small className="cap">Units of completed property unsold for more than 9 months (overhang).</small>

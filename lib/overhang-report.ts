@@ -81,7 +81,7 @@ const e = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
 export function reportHtml(r: Report): string {
   const th = 'style="border:1px solid #999;padding:5px 8px;background:#eee;text-align:left"', td = 'style="border:1px solid #999;padding:5px 8px"', tdr = 'style="border:1px solid #999;padding:5px 8px;text-align:right"'
   const hs = 'style="color:#1F3A5F;margin:18px 0 6px"'
-  const a = (l: SectorLine) => `<tr${l.key === r.comp.sector ? ' style="background:#FFF4D6"' : ''}><td ${td}>${e(l.label)}</td><td ${tdr}>${fmt(l.c25)}</td><td ${tdr}>${fmt(l.c26)}</td><td ${tdr}>${l.change}</td><td ${tdr}>${rmm(l.v26)}</td><td ${tdr}>${l.natShare}</td><td ${tdr}>${l.rank ?? '–'}</td></tr>`
+  const a = (l: SectorLine) => `<tr${l.key === r.comp.sector ? ' style="background:#FFF4D6"' : ''}><td ${td}>${e(l.label)}</td><td ${tdr}>${fmt(l.c25)}</td><td ${tdr}>${fmt(l.c26)}</td><td ${tdr}>${l.change}</td><td ${tdr}>${rmm(l.v26)}</td><td ${tdr}>${l.natShare}</td></tr>`
   const t = (l: TopLine) => `<tr${l.mine ? ' style="background:#FFF4D6"' : ''}><td ${td}>${l.rank}</td><td ${td}>${e(l.state)}</td><td ${tdr}>${fmt(l.c26)}</td><td ${tdr}>${l.change}</td><td ${tdr}>${rmm(l.v26)}</td><td ${tdr}>${l.natShare}</td></tr>`
   const mix = r.comp.sector === 'residential' ? `<h2 ${hs}>4. National mix of residential overhang (by type)</h2><table style="border-collapse:collapse"><tr><th ${th}>Type</th><th ${th}>Units</th><th ${th}>Share</th></tr>
     <tr><td ${td}>High-rise: condominium &amp; apartment</td><td ${tdr}>${fmt(RES_MIX.condoApt.units)}</td><td ${tdr}>${RES_MIX.condoApt.pct}%</td></tr>
@@ -98,9 +98,9 @@ export function reportHtml(r: Report): string {
 <p style="font-size:10pt;color:#555">Overhang = completed units (CCC issued) still unsold more than 9 months after launch. Figures are NAPIC&#39;s unsold completed units; values in RM.</p>
 <h2 ${hs}>Key points</h2><ul>${r.takeaways.map(x => `<li>${e(x.text)}${x.sub ? `<ul>${x.sub.map(y => `<li>${e(y)}</li>`).join('')}</ul>` : ''}</li>`).join('')}</ul>
 <h2 ${hs}>1. Overhang in ${e(r.state)} (all property types)</h2>
-<table style="border-collapse:collapse"><tr><th ${th}>Property type</th><th ${th}>H1 2025 units</th><th ${th}>H1 2026 units</th><th ${th}>Change</th><th ${th}>Value H1 2026</th><th ${th}>Share of Malaysia</th><th ${th}>Rank of 16</th></tr>
+<table style="border-collapse:collapse"><tr><th ${th}>Property type</th><th ${th}>H1 2025 units</th><th ${th}>H1 2026 units</th><th ${th}>Change</th><th ${th}>Value H1 2026</th><th ${th}>Share of Malaysia</th></tr>
 ${r.lines.map(a).join('')}
-<tr><td ${td}><b>All types</b></td><td ${tdr}></td><td ${tdr}><b>${fmt(r.allUnits)}</b></td><td ${tdr}></td><td ${tdr}><b>${rmm(r.allValue)}</b></td><td ${tdr}></td><td ${tdr}></td></tr></table>
+<tr><td ${td}><b>All types</b></td><td ${tdr}></td><td ${tdr}><b>${fmt(r.allUnits)}</b></td><td ${tdr}></td><td ${tdr}><b>${rmm(r.allValue)}</b></td><td ${tdr}></td></tr></table>
 <h2 ${hs}>2. Top 3 states in Malaysia — ${e(r.comp.sector === 'residential' ? 'residential' : r.comp.label.toLowerCase())} overhang</h2>
 <table style="border-collapse:collapse"><tr><th ${th}>#</th><th ${th}>State</th><th ${th}>Units H1 2026</th><th ${th}>vs H1 2025</th><th ${th}>Value</th><th ${th}>Share of Malaysia</th></tr>
 ${r.top3.map(t).join('')}${r.myLine && r.myRank! > 3 ? t(r.myLine) : ''}</table>
