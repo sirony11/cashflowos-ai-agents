@@ -13,7 +13,7 @@ export default function ResearchBoard() {
   return (
     <div>
       <h1 className="ph" style={{ marginBottom: 4 }}>📊 Research</h1>
-      <p className="cap" style={{ margin: '0 0 12px' }}>Overhang quick report for a credit write-up. Pick the <b>state</b> of the project and the <b>property type</b>. Source: {SOURCE.publisher}, {SOURCE.title}.</p>
+      <p className="cap" style={{ margin: '0 0 12px' }}>Overhang quick report for a credit write-up. Pick the <b>state</b> of the project and the <b>property type</b>. Source: {SOURCE.publisher}, {SOURCE.title}; {SOURCE.prior}.</p>
 
       <span className="food-label">1 · Project state</span>
       <div className="bl-chips" style={{ marginBottom: 12 }}>
@@ -36,7 +36,7 @@ export default function ResearchBoard() {
           <h3 className="rs-h">1 · Overhang in {r.state}</h3>
           <div style={{ overflowX: 'auto' }}>
             <table className="bl-tbl rs-tbl">
-              <thead><tr><th>Property type</th><th>H1 2025</th><th>H1 2026</th><th>Change</th><th>Value</th><th>% of Malaysia</th></tr></thead>
+              <thead><tr><th>Property type</th><th>H2 2025</th><th>H1 2026</th><th>Change</th><th>Value</th><th>% of Malaysia</th></tr></thead>
               <tbody>
                 {r.lines.map(l => (
                   <tr key={l.key} className={l.key === r.comp.sector ? 'me' : ''}>
@@ -52,7 +52,7 @@ export default function ResearchBoard() {
           <h3 className="rs-h">2 · Top 3 states in Malaysia — {r.comp.sector === 'residential' ? 'residential' : r.comp.label.toLowerCase()}</h3>
           <div style={{ overflowX: 'auto' }}>
             <table className="bl-tbl rs-tbl">
-              <thead><tr><th>#</th><th>State</th><th>Units</th><th>vs H1 2025</th><th>Value</th><th>% of Malaysia</th></tr></thead>
+              <thead><tr><th>#</th><th>State</th><th>Units</th><th>vs H2 2025</th><th>Value</th><th>% of Malaysia</th></tr></thead>
               <tbody>
                 {[...r.top3, ...(r.myLine && r.myRank! > 3 ? [r.myLine] : [])].map(t => (
                   <tr key={t.state} className={t.mine ? 'me' : ''}><td>{t.rank}</td><td>{t.state}</td><td><b>{fmt(t.c26)}</b></td><td>{t.change}</td><td>{rmm(t.v26)}</td><td>{t.natShare}</td></tr>
