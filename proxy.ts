@@ -23,9 +23,10 @@ export function proxy(req: NextRequest) {
 //   • /login, /api/login, /invite/*, /api/invite — signing in / accepting an invite
 //   • /api/telegram   — Telegram's webhook (has its own secret-header guard)
 //   • /api/cron-daily — the daily cron (has its own fail-closed Bearer guard)
+//   • /api/cron-napic — the monthly NAPIC-report check (same Bearer guard)
 //   • manifest, icons, _next, favicon — static assets the install/render needs
 export const config = {
   matcher: [
-    '/((?!login|api/login|invite|api/invite|api/telegram|api/cron-daily|manifest\\.webmanifest|manifest\\.json|icons|_next|favicon\\.ico|logo\\.png|icon\\.png|apple-icon\\.png).*)',
+    '/((?!login|api/login|invite|api/invite|api/telegram|api/cron-daily|api/cron-napic|manifest\\.webmanifest|manifest\\.json|icons|_next|favicon\\.ico|logo\\.png|icon\\.png|apple-icon\\.png).*)',
   ],
 }
