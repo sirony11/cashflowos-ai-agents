@@ -11,6 +11,7 @@ export function accountTabs(role: string) {
     ...(role === 'admin' ? [{ href: '/admin', label: 'Admin' }] : []),
     { href: '/bills', label: <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><CalcIcon size={16} /> 555</span> },
     { href: '/food', label: '🍜 Food' },
+    { href: '/research', label: '📊 Research' },
     { href: '/parking', label: '🅿️ Parking' },
     { href: '/break', label: '☕ Break Room' },
     { href: '/profile', label: 'My profile' },
